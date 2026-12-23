@@ -48,7 +48,7 @@
     .dots span:nth-child(1){background:#ff5f57}.dots span:nth-child(2){background:#febc2e}.dots span:nth-child(3){background:#28c840}
     .window-name{font-size:12px;font-weight:600;color:#777}
     .hero-video{border-radius:20px;overflow:hidden;background:#111;aspect-ratio:4/5;position:relative}
-    .hero-video video{width:100%;height:100%;object-fit:cover}
+    .hero-video video,.hero-video img{width:100%;height:100%;object-fit:cover;display:block}
     .hero-video .overlay{position:absolute;inset:auto 0 0 0;padding:28px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.75));color:#fff}
     .overlay .cap{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#d7d7d7;margin-bottom:10px}
     .overlay h3{margin:0;font-size:34px;line-height:1;letter-spacing:-.04em;font-weight:800}
@@ -61,7 +61,7 @@
     .marquee-track{display:flex;gap:16px;width:max-content;animation:scroll 42s linear infinite}
     .marquee:hover .marquee-track{animation-play-state:paused}
     .mcard{width:220px;flex:0 0 220px;border-radius:22px;overflow:hidden;background:#111;aspect-ratio:9/16;border:1px solid rgba(0,0,0,.06);box-shadow:0 8px 28px rgba(0,0,0,.06)}
-    .mcard video{width:100%;height:100%;object-fit:cover}
+    .mcard video,.mcard img{width:100%;height:100%;object-fit:cover;display:block}
     @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
     .section{padding:84px 0}
     .section-head{display:flex;justify-content:space-between;gap:30px;align-items:end;margin-bottom:34px}
@@ -177,7 +177,7 @@
             <div style="width:42px"></div>
           </div>
           <div class="hero-video">
-            <video src="./demos/bold.mp4" autoplay muted loop playsinline></video>
+            <video src="./demos/reel.mp4" autoplay muted loop playsinline></video>
             <div class="overlay">
               <div class="cap">Raw clip → finished short</div>
               <h3>Make it <em>feel finished.</em></h3>
@@ -200,18 +200,18 @@
 
     <section class="marquee" id="examples" aria-label="Examples">
       <div class="marquee-track">
-        <div class="mcard"><video src="./demos/bold.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/clean.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/neon.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/gold.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/bold.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/neon.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/bold.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/clean.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/neon.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/gold.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/bold.mp4" autoplay muted loop playsinline></video></div>
-        <div class="mcard"><video src="./demos/neon.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/billboard.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/layercut.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/aurora.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/reel.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/retro.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/billboard.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/layercut.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/aurora.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/reel.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/retro.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/billboard.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="./demos/layercut.mp4" autoplay muted loop playsinline></video></div>
       </div>
     </section>
 
@@ -305,20 +305,20 @@
         </div>
         <div class="style-grid">
           <article class="style-card">
-            <div class="style-media"><video src="./demos/bold.mp4" autoplay muted loop playsinline></video></div>
-            <div class="style-body"><b>Bold Captions</b><span>Big hooks, strong words, fast attention.</span></div>
+            <div class="style-media"><video src="./demos/billboard.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Billboard</b><span>Big hooks, bold type, impossible to ignore.</span></div>
           </article>
           <article class="style-card">
-            <div class="style-media"><video src="./demos/clean.mp4" autoplay muted loop playsinline></video></div>
-            <div class="style-body"><b>Clean Creator</b><span>Sharp, minimal, built for talking-head clips.</span></div>
+            <div class="style-media"><video src="./demos/layercut.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Layercut</b><span>Clean layers, sharp cuts, creator-ready.</span></div>
           </article>
           <article class="style-card">
-            <div class="style-media"><video src="./demos/neon.mp4" autoplay muted loop playsinline></video></div>
-            <div class="style-body"><b>Neon Pop</b><span>Energy, color, and movement that stands out.</span></div>
+            <div class="style-media"><video src="./demos/aurora.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Aurora</b><span>Color, motion, and energy that stands out.</span></div>
           </article>
           <article class="style-card">
-            <div class="style-media"><video src="./demos/gold.mp4" autoplay muted loop playsinline></video></div>
-            <div class="style-body"><b>Premium Glow</b><span>Polished, cinematic, and brand-ready.</span></div>
+            <div class="style-media"><video src="./demos/retro.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Retro</b><span>Stylized, punchy, and made to be remembered.</span></div>
           </article>
         </div>
       </div>
