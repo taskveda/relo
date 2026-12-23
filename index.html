@@ -3,32 +3,33 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Relo — Turn raw clips into finished shorts</title>
-  <meta name="description" content="Relo is a free local AI video skill that turns raw clips into finished shorts on your computer.">
+  <title>Relo — The local AI video skill for finished shorts</title>
+  <meta name="description" content="Relo turns raw clips into finished shorts on your computer. Free, local, unlimited. Transcript cut, timed captions, SFX, styles — via MCP or API.">
   <link rel="icon" href="./relo-logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   <style>
-    :root{--bg:#FAFAF8;--bg2:#F3F3F0;--ink:#111;--muted:#5f5f5a;--line:#E5E5E0;--card:#fff;--dark:#111;}
+    :root{--bg:#F7F7F4;--bg2:#F0F0EC;--ink:#111;--muted:#5f5f5a;--line:#E3E3DE;--card:#fff;--dark:#111;--accent:#D7FF5F}
     *{box-sizing:border-box} html{scroll-behavior:smooth}
     body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;overflow-x:hidden}
     img,video{display:block} a{color:inherit;text-decoration:none}
     .wrap{width:min(1180px,calc(100% - 48px));margin:0 auto}
-    .nav{position:sticky;top:0;z-index:50;background:rgba(250,250,248,.9);backdrop-filter:blur(16px);border-bottom:1px solid rgba(0,0,0,.06)}
+    .nav{position:sticky;top:0;z-index:50;background:rgba(247,247,244,.88);backdrop-filter:blur(18px);border-bottom:1px solid rgba(0,0,0,.06)}
     .nav-inner{height:72px;display:flex;align-items:center;justify-content:space-between;gap:20px}
     .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;letter-spacing:-.05em}
-    .brand img{width:32px;height:32px}
+    .brand img{width:34px;height:34px;object-fit:contain}
     .nav-links{display:flex;align-items:center;gap:24px;font-size:14px;color:#444}
+    .nav-links a:hover{color:#111}
     .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 24px;border-radius:999px;font-size:14px;font-weight:700;border:1px solid transparent;transition:.18s ease;cursor:pointer;white-space:nowrap}
-    .btn-dark{background:#111;color:#fff}.btn-dark:hover{background:#333}
+    .btn-dark{background:#111;color:#fff}.btn-dark:hover{background:#333;transform:translateY(-1px)}
     .btn-light{background:#fff;color:#111;border-color:#d9d9d4}.btn-light:hover{border-color:#999}
     .btn-sm{padding:11px 18px;font-size:13px}
-    .hero{padding:82px 0 36px}
+    .hero{padding:78px 0 28px;position:relative}
     .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:28px;align-items:end}
     .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#666;margin-bottom:22px}
-    .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:#111}
-    h1{font-size:clamp(46px,6.8vw,92px);line-height:.94;letter-spacing:-.065em;margin:0;font-weight:900;max-width:760px}
+    .eyebrow .dot{width:7px;height:7px;border-radius:50%;background:#8fd400;box-shadow:0 0 0 4px rgba(143,212,0,.12)}
+    h1{font-size:clamp(46px,6.8vw,92px);line-height:.92;letter-spacing:-.068em;margin:0;font-weight:900;max-width:760px}
     h1 .soft{color:#7a7a74}
     h1 .serif{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:500;letter-spacing:-.03em}
     .hero p{font-size:20px;line-height:1.75;color:var(--muted);max-width:620px;margin:26px 0 0}
@@ -36,20 +37,30 @@
     .hero-meta{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;font-size:13px;color:#666}
     .hero-meta span{display:flex;align-items:center;gap:8px}
     .hero-meta i{width:5px;height:5px;border-radius:50%;background:#999;display:inline-block}
-    .hero-visual{background:#fff;border:1px solid var(--line);border-radius:30px;padding:16px;box-shadow:0 20px 70px rgba(0,0,0,.05)}
+    .install-card{margin-top:28px;background:#111;color:#f3f3f3;border-radius:20px;padding:18px 20px;max-width:680px;border:1px solid #222;box-shadow:0 18px 50px rgba(0,0,0,.12)}
+    .install-label{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#a8a8a8;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+    .install-label::before{content:"";width:6px;height:6px;border-radius:50%;background:#D7FF5F}
+    .install-cmd{font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#f5f5f5;word-break:break-word}
+    .install-cmd .dim{color:#8a8a8a}
+    .hero-visual{background:#fff;border:1px solid var(--line);border-radius:30px;padding:16px;box-shadow:0 24px 80px rgba(0,0,0,.06)}
     .hero-visual-top{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 14px;border-bottom:1px solid var(--line);margin-bottom:14px}
     .dots{display:flex;gap:7px}.dots span{width:9px;height:9px;border-radius:50%;background:#ddd}
+    .dots span:nth-child(1){background:#ff5f57}.dots span:nth-child(2){background:#febc2e}.dots span:nth-child(3){background:#28c840}
     .window-name{font-size:12px;font-weight:600;color:#777}
     .hero-video{border-radius:20px;overflow:hidden;background:#111;aspect-ratio:4/5;position:relative}
     .hero-video video{width:100%;height:100%;object-fit:cover}
-    .hero-video .overlay{position:absolute;inset:auto 0 0 0;padding:28px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.72));color:#fff}
+    .hero-video .overlay{position:absolute;inset:auto 0 0 0;padding:28px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.75));color:#fff}
     .overlay .cap{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#d7d7d7;margin-bottom:10px}
     .overlay h3{margin:0;font-size:34px;line-height:1;letter-spacing:-.04em;font-weight:800}
     .overlay h3 em{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:500}
+    .proof{padding:18px 0 6px}
+    .proof-row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+    .proof-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#777;margin-right:8px}
+    .proof-pill{padding:10px 16px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600;color:#333}
     .marquee{padding:28px 0 10px;overflow:hidden}
     .marquee-track{display:flex;gap:16px;width:max-content;animation:scroll 42s linear infinite}
     .marquee:hover .marquee-track{animation-play-state:paused}
-    .mcard{width:220px;flex:0 0 220px;border-radius:22px;overflow:hidden;background:#111;aspect-ratio:9/16;border:1px solid rgba(0,0,0,.06)}
+    .mcard{width:220px;flex:0 0 220px;border-radius:22px;overflow:hidden;background:#111;aspect-ratio:9/16;border:1px solid rgba(0,0,0,.06);box-shadow:0 8px 28px rgba(0,0,0,.06)}
     .mcard video{width:100%;height:100%;object-fit:cover}
     @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
     .section{padding:84px 0}
@@ -58,8 +69,8 @@
     .kicker{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#777;margin-bottom:16px}
     h2{font-size:clamp(36px,5.2vw,64px);line-height:.96;letter-spacing:-.055em;margin:0;font-weight:900}
     h2 .serif{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:500;letter-spacing:-.03em}
-    .section-head p{margin:0;max-width:480px;color:var(--muted);font-size:18px;line-height:1.75}
-    .dark-box{background:#111;color:#fff;border-radius:34px;padding:34px}
+    .section-head p,.lead{margin:0;max-width:520px;color:var(--muted);font-size:18px;line-height:1.75}
+    .dark-box{background:#111;color:#fff;border-radius:34px;padding:34px;box-shadow:0 30px 90px rgba(0,0,0,.12)}
     .dark-top{display:flex;justify-content:space-between;gap:16px;align-items:center;margin-bottom:28px;flex-wrap:wrap}
     .dark-top .label{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600}
     .dark-top .label img{width:28px;height:28px;border-radius:8px}
@@ -69,7 +80,7 @@
     .layer img{width:100%;max-width:170px;margin:0 auto 16px;aspect-ratio:4/5;object-fit:contain}
     .layer b{display:block;font-size:22px;letter-spacing:-.03em;margin-bottom:6px}
     .layer span{display:block;font-size:13px;color:#bdbdbd;line-height:1.5}
-    .dark-note{margin-top:22px;padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.05);color:#d6d6d6;font-size:14px}
+    .dark-note{margin-top:22px;padding:16px 18px;border-radius:16px;background:rgba(255,255,255,.05);color:#d6d6d6;font-size:14px;line-height:1.7}
     .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
     .step{background:#fff;border:1px solid var(--line);border-radius:26px;padding:30px}
     .step-num{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#777;margin-bottom:20px}
@@ -77,7 +88,8 @@
     .step p{margin:0;color:var(--muted);line-height:1.75;font-size:16px}
     .step .code{margin-top:18px;background:#111;color:#f2f2f2;padding:14px 16px;border-radius:14px;font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;overflow:auto}
     .style-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-    .style-card{border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#fff}
+    .style-card{border-radius:24px;overflow:hidden;border:1px solid var(--line);background:#fff;transition:.2s ease}
+    .style-card:hover{transform:translateY(-3px);box-shadow:0 16px 40px rgba(0,0,0,.06)}
     .style-media{aspect-ratio:9/14;background:#111;overflow:hidden}
     .style-media video{width:100%;height:100%;object-fit:cover}
     .style-body{padding:18px}
@@ -88,7 +100,7 @@
     .feature b{display:block;font-size:18px;margin-bottom:8px;letter-spacing:-.02em}
     .feature span{color:var(--muted);line-height:1.75;font-size:15px}
     .final{padding:10px 0 90px}
-    .final-box{background:#111;color:#fff;border-radius:36px;padding:44px;display:flex;justify-content:space-between;gap:28px;align-items:end}
+    .final-box{background:#111;color:#fff;border-radius:36px;padding:44px;display:flex;justify-content:space-between;gap:28px;align-items:end;box-shadow:0 30px 90px rgba(0,0,0,.14)}
     .final-box h2{color:#fff;max-width:720px}
     .final-box p{margin:18px 0 0;color:#cfcfcf;font-size:18px;line-height:1.75;max-width:620px}
     .final-actions{display:flex;gap:12px;flex-wrap:wrap}
@@ -118,22 +130,21 @@
       .hero{padding-top:48px}
       .layers,.style-grid{grid-template-columns:1fr 1fr}
       .mcard{width:170px;flex-basis:170px}
-      .final-box{padding:28px}
-      .layer b{font-size:18px}
+      .final-box{padding:30px}
     }
   </style>
 </head>
 <body>
   <header class="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="/"><img src="./relo-logo.png" alt="Relo">Relo</a>
-      <div class="nav-links">
-        <a class="hide" href="#styles">Styles</a>
+      <a class="brand" href="/"><img src="./relo-logo.png" alt="Relo logo"><span>Relo</span></a>
+      <nav class="nav-links">
+        <a class="hide" href="#examples">Examples</a>
         <a class="hide" href="#how">How it works</a>
-        <a class="hide" href="#about">About</a>
+        <a class="hide" href="#styles">Styles</a>
         <a class="hide" href="#faq">FAQ</a>
-        <a class="btn btn-dark btn-sm" href="#how">How it works</a>
-      </div>
+        <a class="btn btn-dark btn-sm" href="#how">Get started</a>
+      </nav>
     </div>
   </header>
 
@@ -142,53 +153,65 @@
       <div class="wrap hero-grid">
         <div>
           <div class="eyebrow"><span class="dot"></span>Free local AI video skill</div>
-          <h1>Raw clips in.<br><span class="soft">Finished shorts</span> <span class="serif">out.</span></h1>
-          <p>Relo turns your raw clips into ready-to-post videos. Add captions, style your text, pick a look, and export in minutes — free, unlimited, and on your own computer.</p>
+          <h1>Raw clip in.<br><span class="serif">Finished short</span> <span class="soft">out.</span></h1>
+          <p>Relo is a local MCP-style video engine that turns raw clips into ready-to-post shorts on your computer. Transcript cut, timed captions, SFX, styles — free, unlimited, no account.</p>
           <div class="hero-actions">
             <a class="btn btn-dark" href="#how">See how it works</a>
             <a class="btn btn-light" href="#examples">See examples</a>
           </div>
           <div class="hero-meta">
-            <span><i></i>No account</span>
-            <span><i></i>No paywall</span>
+            <span><i></i>Runs on your computer</span>
+            <span><i></i>No cloud upload required</span>
             <span><i></i>Unlimited exports</span>
           </div>
+          <div class="install-card">
+            <div class="install-label">Run locally</div>
+            <div class="install-cmd"><span class="dim">$</span> cd ~/relo-site && node server.js<br><span class="dim"># then connect the MCP server: mcp-server.js</span></div>
+          </div>
         </div>
+
         <div class="hero-visual">
           <div class="hero-visual-top">
             <div class="dots"><span></span><span></span><span></span></div>
             <div class="window-name">Relo workflow</div>
+            <div style="width:42px"></div>
           </div>
           <div class="hero-video">
-            <video src="https://orionedits.com/ai-edits/layercut-hooked.mp4" poster="https://orionedits.com/ai-edits/layercut-hooked.jpg" muted loop playsinline autoplay preload="metadata"></video>
+            <video src="https://orionedits.com/portfolio-01-aion.mp4" autoplay muted loop playsinline poster="https://orionedits.com/portfolio-01-aion.jpg"></video>
             <div class="overlay">
-              <div class="cap">Made with Relo</div>
-              <h3>Make people <em>stop scrolling.</em></h3>
+              <div class="cap">Raw clip → finished short</div>
+              <h3>Make it <em>feel finished.</em></h3>
             </div>
           </div>
         </div>
       </div>
     </section>
 
+    <section class="proof">
+      <div class="wrap proof-row">
+        <span class="proof-label">Built for</span>
+        <span class="proof-pill">Claude Code</span>
+        <span class="proof-pill">OpenCode</span>
+        <span class="proof-pill">Codex</span>
+        <span class="proof-pill">Any MCP client</span>
+        <span class="proof-pill">Local API</span>
+      </div>
+    </section>
+
     <section class="marquee" id="examples" aria-label="Examples">
       <div class="marquee-track">
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/billboard-lightblue-date.mp4" poster="https://orionedits.com/ai-edits/billboard-lightblue-date.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/spiral-lime.mp4" poster="https://orionedits.com/ai-edits/spiral-lime.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/wine-blue.mp4" poster="https://orionedits.com/ai-edits/wine-blue.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/billboard-golden.mp4" poster="https://orionedits.com/ai-edits/billboard-golden.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/layercut-gold-views.mp4" poster="https://orionedits.com/ai-edits/layercut-gold-views.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/billboard-blue-acure.mp4" poster="https://orionedits.com/ai-edits/billboard-blue-acure.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/spiral-lime-2.mp4" poster="https://orionedits.com/ai-edits/spiral-lime-2.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/layercut-gold-boring.mp4" poster="https://orionedits.com/ai-edits/layercut-gold-boring.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <!-- duplicate for seamless loop -->
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/billboard-lightblue-date.mp4" poster="https://orionedits.com/ai-edits/billboard-lightblue-date.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/spiral-lime.mp4" poster="https://orionedits.com/ai-edits/spiral-lime.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/wine-blue.mp4" poster="https://orionedits.com/ai-edits/wine-blue.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/billboard-golden.mp4" poster="https://orionedits.com/ai-edits/billboard-golden.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/layercut-gold-views.mp4" poster="https://orionedits.com/ai-edits/layercut-gold-views.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/billboard-blue-acure.mp4" poster="https://orionedits.com/ai-edits/billboard-blue-acure.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/spiral-lime-2.mp4" poster="https://orionedits.com/ai-edits/spiral-lime-2.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-        <div class="mcard"><video src="https://orionedits.com/ai-edits/layercut-gold-boring.mp4" poster="https://orionedits.com/ai-edits/layercut-gold-boring.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
+        <div class="mcard"><video src="https://orionedits.com/hero-dan.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/hero-astro.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/portfolio-04-revzion.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/hero-3.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/portfolio-03-astrologer.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/portfolio-06-dan.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/hero-dan.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/hero-astro.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/portfolio-04-revzion.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/hero-3.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/portfolio-03-astrologer.mp4" autoplay muted loop playsinline></video></div>
+        <div class="mcard"><video src="https://orionedits.com/portfolio-06-dan.mp4" autoplay muted loop playsinline></video></div>
       </div>
     </section>
 
@@ -197,73 +220,44 @@
         <div class="section-head">
           <div class="left">
             <div class="kicker">What goes into every short</div>
-            <h2>The details that make<br>people <span class="serif">keep watching.</span></h2>
+            <h2>Not just a clip.<br>A <span class="serif">finished</span> video.</h2>
           </div>
-          <p>Relo helps you turn a plain clip into something sharp, readable, and ready to post.</p>
+          <p>Relo handles the layers that make a short feel polished — cut, captions, style, motion, sound, export.</p>
         </div>
+
         <div class="dark-box">
           <div class="dark-top">
-            <div class="label"><img src="./relo-logo.png" alt="">Built for short-form video</div>
-            <div class="dark-pill">5 layers</div>
+            <div class="label"><img src="./relo-logo.png" alt="Relo"> Your Relo export</div>
+            <div class="dark-pill">Free • Local • Unlimited</div>
           </div>
           <div class="layers">
             <div class="layer">
               <img src="./mascots/m1.png" alt="Cut">
               <b>Cut</b>
-              <span>Keep the pace tight and clean.</span>
+              <span>Transcript-based word cut & silence cleanup.</span>
             </div>
             <div class="layer">
               <img src="./mascots/m2.png" alt="Type">
               <b>Type</b>
-              <span>Bold captions that are easy to read.</span>
+              <span>Timed captions and bold on-screen text.</span>
             </div>
             <div class="layer">
               <img src="./mascots/m3.png" alt="Motion">
               <b>Motion</b>
-              <span>Visual energy that matches the moment.</span>
+              <span>Zoom, pacing, and visual energy.</span>
             </div>
             <div class="layer">
               <img src="./mascots/m4.png" alt="Sound">
               <b>Sound</b>
-              <span>Audio that feels alive, not flat.</span>
+              <span>SFX and music mix that land on beat.</span>
             </div>
             <div class="layer">
               <img src="./mascots/m5.png" alt="Camera">
               <b>Camera</b>
-              <span>Movement that keeps eyes on screen.</span>
+              <span>Framing and format ready for posting.</span>
             </div>
           </div>
-          <div class="dark-note">✦ Every Relo style is designed to make your clip feel finished, not just trimmed.</div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="styles" style="padding-top:0">
-      <div class="wrap">
-        <div class="section-head">
-          <div class="left">
-            <div class="kicker">Styles</div>
-            <h2>Pick a look.<br>Make it yours.</h2>
-          </div>
-          <p>Different styles for different vibes — from clean and minimal to loud and bold.</p>
-        </div>
-        <div class="style-grid">
-          <div class="style-card">
-            <div class="style-media"><video src="https://orionedits.com/styles/billboard.mp4" poster="https://orionedits.com/styles/billboard.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-            <div class="style-body"><b>Billboard</b><span>Big words. Big impact.</span></div>
-          </div>
-          <div class="style-card">
-            <div class="style-media"><video src="https://orionedits.com/styles/layercut.mp4" poster="https://orionedits.com/styles/layercut.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-            <div class="style-body"><b>Layercut</b><span>Clean structure for explainers.</span></div>
-          </div>
-          <div class="style-card">
-            <div class="style-media"><video src="https://orionedits.com/styles/spiral.mp4" poster="https://orionedits.com/styles/spiral.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-            <div class="style-body"><b>Spiral</b><span>Energy for hooks and stories.</span></div>
-          </div>
-          <div class="style-card">
-            <div class="style-media"><video src="https://orionedits.com/styles/aurora.mp4" poster="https://orionedits.com/styles/aurora.jpg" muted loop playsinline autoplay preload="metadata"></video></div>
-            <div class="style-body"><b>Aurora</b><span>Soft, modern, and polished.</span></div>
-          </div>
+          <div class="dark-note">Powered by your local Relo engine (ffmpeg + Whisper). No account, no credits, no upload.</div>
         </div>
       </div>
     </section>
@@ -273,27 +267,59 @@
         <div class="section-head">
           <div class="left">
             <div class="kicker">How it works</div>
-            <h2>Three steps.<br>No headache.</h2>
+            <h2>Three steps.<br><span class="serif">One</span> finished video.</h2>
           </div>
-          <p>Relo is built to be simple. Open it, make your video, export it.</p>
+          <p>Run Relo locally, connect it as an MCP tool (or call the API), and export finished shorts from raw clips.</p>
         </div>
         <div class="steps">
           <div class="step">
             <div class="step-num">Step 1</div>
             <h3>Run Relo locally</h3>
-            <p>Start the local Relo engine on your computer.</p>
-            <div class="code">cd ~/relo-site && node server.js</div>
+            <p>Start the local engine on your machine. Everything renders on your computer.</p>
+            <div class="code">cd ~/relo-site<br>node server.js</div>
           </div>
           <div class="step">
             <div class="step-num">Step 2</div>
-            <h3>Give your clip + style</h3>
-            <p>Tell your AI (or use the API) the clip path, text, format, and style you want.</p>
+            <h3>Connect the MCP</h3>
+            <p>Add <code>mcp-server.js</code> to your AI client. Relo exposes tools for render, transcribe, analyze, and style.</p>
+            <div class="code">relo_render<br>relo_transcribe<br>relo_analyze</div>
           </div>
           <div class="step">
             <div class="step-num">Step 3</div>
             <h3>Get the finished video</h3>
-            <p>Relo renders the MP4 locally. Ask for changes and rerender anytime.</p>
+            <p>Give a clip path and style. Relo cuts, captions, styles, and exports an MP4. Ask for changes and rerender.</p>
+            <div class="code">"Make a bold 9:16 short<br>with captions and SFX"</div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="styles" style="padding-top:0">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="left">
+            <div class="kicker">Styles</div>
+            <h2>Pick a style.<br>Make it <span class="serif">yours.</span></h2>
+          </div>
+          <p>12 built-in looks — from clean creator to bold punch. Same engine, different vibe.</p>
+        </div>
+        <div class="style-grid">
+          <article class="style-card">
+            <div class="style-media"><video src="https://orionedits.com/skill-videos-bold-captions.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Bold Captions</b><span>Big hooks, strong words, fast attention.</span></div>
+          </article>
+          <article class="style-card">
+            <div class="style-media"><video src="https://orionedits.com/skill-videos-aion.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Clean Creator</b><span>Sharp, minimal, built for talking-head clips.</span></div>
+          </article>
+          <article class="style-card">
+            <div class="style-media"><video src="https://orionedits.com/skill-videos-astro.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Neon Pop</b><span>Energy, color, and movement that stands out.</span></div>
+          </article>
+          <article class="style-card">
+            <div class="style-media"><video src="https://orionedits.com/skill-videos-glow.mp4" autoplay muted loop playsinline></video></div>
+            <div class="style-body"><b>Premium Glow</b><span>Polished, cinematic, and brand-ready.</span></div>
+          </article>
         </div>
       </div>
     </section>
@@ -303,93 +329,46 @@
         <div class="section-head">
           <div class="left">
             <div class="kicker">Why Relo</div>
-            <h2>Simple. Free. <span class="serif">Yours.</span></h2>
+            <h2>Built to feel <span class="serif">simple.</span></h2>
           </div>
         </div>
         <div class="features">
-          <div class="feature">
-            <b>Free forever</b>
-            <span>No plans, no credits, no locked features. Just open and create.</span>
-          </div>
-          <div class="feature">
-            <b>Unlimited videos</b>
-            <span>Export one video or one hundred. There’s no limit.</span>
-          </div>
-          <div class="feature">
-            <b>Runs locally</b>
-            <span>Your clips stay on your computer. Relo works on localhost.</span>
-          </div>
-          <div class="feature">
-            <b>Made for short-form</b>
-            <span>Perfect for Reels, Shorts, TikTok, and more.</span>
-          </div>
-          <div class="feature">
-            <b>Fast workflow</b>
-            <span>Upload, style, render, download. No messy setup.</span>
-          </div>
-          <div class="feature">
-            <b>Your own version</b>
-            <span>A clean Relo setup you can keep using and improving.</span>
-          </div>
+          <div class="feature"><b>Local & private</b><span>Your clips stay on your machine. Renders run locally via ffmpeg + Whisper.</span></div>
+          <div class="feature"><b>Transcript-aware</b><span>Word-level timestamps for auto captions and dead-gap cutting.</span></div>
+          <div class="feature"><b>MCP native</b><span>Expose tools to your AI client — render, transcribe, analyze, clone-style.</span></div>
+          <div class="feature"><b>Free & unlimited</b><span>No accounts, no credits, no paywall. Export as many as you want.</span></div>
+          <div class="feature"><b>Styles + SFX</b><span>12 looks, color grades, motion zoom, SFX and music mix.</span></div>
+          <div class="feature"><b>Fast iteration</b><span>Change text/style/cut and rerender. Your AI can do it in a loop.</span></div>
         </div>
       </div>
     </section>
 
-  
-  <section class="section" id="about">
-    <div class="container">
-      <div class="section-head">
-        <div class="left">
-          <div class="kicker">About</div>
-          <h2 class="h2">Built local.<br><span class="muted">Built for makers.</span></h2>
-        </div>
-        <p>Relo is a free, local MCP-style video skill that turns raw clips into finished shorts on your computer — no account, no paywall, no cloud upload required.</p>
-      </div>
-      <div class="steps">
-        <div class="step">
-          <div class="step-num">Local-first</div>
-          <h3>On your machine</h3>
-          <p>Your clips stay on your computer. Rendering runs locally with ffmpeg + Python.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">MCP workflow</div>
-          <h3>Works with AI</h3>
-          <p>Use Relo as an AI tool/skill: give it a clip, pick a style, render, and iterate by chat.</p>
-        </div>
-        <div class="step">
-          <div class="step-num">Free</div>
-          <h3>Unlimited</h3>
-          <p>No credits, no subscriptions, no limits. Make as many exports as you want.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section class="section" id="faq" style="padding-top:0">
+    <section class="section" id="faq" style="padding-top:0">
       <div class="wrap faq">
         <div>
           <div class="kicker">FAQ</div>
-          <h2>Questions,<br>answered.</h2>
+          <h2>Questions,<br><span class="serif">answered.</span></h2>
         </div>
         <div class="faq-list">
           <details open>
-            <summary>How do I use Relo?</summary>
-            <p>Run Relo locally, then give your AI the clip path and the style you want. Relo renders the finished MP4 on your computer.</p>
+            <summary>What is Relo?</summary>
+            <p>Relo is a free, local MCP-style video engine. It turns raw clips into finished shorts on your computer using ffmpeg + Whisper, with tools your AI can call.</p>
           </details>
           <details>
-            <summary>Is Relo free?</summary>
-            <p>Yes. Relo is free to use with unlimited exports.</p>
+            <summary>Do I need an account or payment?</summary>
+            <p>No. Relo is free, local, and unlimited. No account, no credits, no paywall.</p>
           </details>
           <details>
-            <summary>Do I need Claude or ChatGPT?</summary>
-            <p>You can use it through your AI workflow/skill. Relo itself runs locally and free on your computer.</p>
+            <summary>Does it work with Claude / Codex / OpenCode?</summary>
+            <p>Yes — it runs as a local MCP server (<code>mcp-server.js</code>) that any MCP-capable client can connect to. It also has a local HTTP API.</p>
           </details>
           <details>
-            <summary>Do my videos stay private?</summary>
-            <p>Yes. Your files are processed on your own machine.</p>
+            <summary>Does it really do transcript cut and captions?</summary>
+            <p>Yes. Relo uses local Whisper for word-level timestamps, supports transcript-based cut (dead gaps) and timed burned captions, plus silence-cut and SFX.</p>
           </details>
           <details>
-            <summary>What formats can I export?</summary>
-            <p>9:16 for Reels/Shorts/TikTok and 16:9 for YouTube/landscape.</p>
+            <summary>Are my videos uploaded anywhere?</summary>
+            <p>No. Rendering and transcription run on your own machine.</p>
           </details>
         </div>
       </div>
@@ -399,13 +378,13 @@
       <div class="wrap">
         <div class="final-box">
           <div>
-            <div class="kicker" style="color:#aaa">Start creating</div>
-            <h2>Your next short is one upload away.</h2>
-            <p>Run Relo locally and turn a raw clip into a finished video. Free, local, unlimited.</p>
+            <div class="kicker" style="color:#bbb">Ready</div>
+            <h2>Turn raw clips into <span class="serif">finished</span> shorts.</h2>
+            <p>Run Relo locally and let your AI edit videos with real tools. Free, unlimited, yours.</p>
           </div>
           <div class="final-actions">
-            <a class="btn btn-dark" href="#how">How it works</a>
-            <a class="btn btn-light" href="#examples">See examples</a>
+            <a class="btn btn-dark" href="#how">Get started</a>
+            <a class="btn btn-light" href="https://github.com/taskveda/relo" target="_blank" rel="noreferrer">View on GitHub</a>
           </div>
         </div>
       </div>
@@ -414,14 +393,14 @@
 
   <footer>
     <div class="wrap foot">
-      <div class="foot-left"><img src="./relo-logo.png" alt="">Relo</div>
+      <div class="foot-left"><img src="./relo-logo.png" alt="Relo"><span>Relo</span></div>
       <div class="foot-links">
+        <a href="#examples">Examples</a>
         <a href="#how">How it works</a>
-        <a href="/how-it-works.html">How it works</a>
-        <a href="#about">About</a>
-        <a href="#faq">FAQ</a>
+        <a href="#styles">Styles</a>
+        <a href="https://github.com/taskveda/relo" target="_blank" rel="noreferrer">GitHub</a>
       </div>
-      <div class="foot-copy">Free local AI video skill.</div>
+      <div class="foot-copy">Free local AI video skill. Runs on your computer.</div>
     </div>
   </footer>
 </body>
