@@ -62,13 +62,15 @@ server.tool(
 
 server.tool(
   'relo_render',
-  'Render a finished short video locally from a raw clip using Relo. Supports captions text, silence cut, SFX, styles, zoom, grade, trim. Returns output file path.',
+  'Render a finished short video locally from a raw clip using Relo. Supports transcript cut (word-level via Whisper), auto captions, silence cut, SFX, styles, zoom, grade, trim. Returns output file path.',
   {
     input_video_path: z.string().describe('Absolute path to the source video file'),
     output_path: z.string().optional().describe('Where to save MP4. Defaults to ~/Desktop/relo-export-<ts>.mp4'),
     title: z.string().optional().default(''),
     subtitle: z.string().optional().default(''),
-    captions: z.string().optional().default('').describe('Transcript/caption text (used for caption overlay fallback)'),
+    captions: z.string().optional().default('').describe('Transcript/caption text (plain text, SRT/VTT, or JSON segments/words)'),
+    autoCaptions: z.number().optional().default(0).describe('1 to auto-transcribe and burn timed captions'),
+    transcriptCut: z.number().optional().default(0).describe('1 to auto-transcribe and cut dead gaps word-by-word'),
     design: z.enum(['bold','clean','neon','minimal','punch','gold','aqua','sunset','frost','mono','lime','rose']).optional().default('bold'),
     aspect: z.enum(['9:16','16:9']).optional().default('9:16'),
     grade: z.enum(['cinematic','warm','cool','bw','fade','none']).optional().default('cinematic'),
@@ -78,7 +80,7 @@ server.tool(
     duration: z.number().optional().default(0),
     zoom: z.number().optional().default(0),
     quality: z.enum(['fast','high']).optional().default('fast'),
-    silenceCut: z.number().optional().default(0).describe('1 to trim leading/trailing silence'),
+    silenceCut: z.number().optional().default(0).describe('1 to trim leading/trailing silence (ffmpeg silencedetect)'),
     sfx: z.enum(['none','pop','whoosh','auto']).optional().default('none'),
     music_path: z.string().optional().describe('Optional background music file path'),
   },
@@ -110,6 +112,8 @@ server.tool(
     fd.append('title', args.title || '');
     fd.append('subtitle', args.subtitle || '');
     fd.append('captions', args.captions || '');
+    fd.append('autoCaptions', String(args.autoCaptions || 0));
+    fd.append('transcriptCut', String(args.transcriptCut || 0));
     fd.append('design', args.design || 'bold');
     fd.append('aspect', args.aspect || '9:16');
     fd.append('grade', args.grade || 'cinematic');
@@ -150,6 +154,27 @@ server.tool(
     const fd = new FormData();
     fd.append('video', new Blob([fs.readFileSync(input)]), path.basename(input));
     const res = await fetch('http://localhost:4173/api/analyze', { method:'POST', body: fd });
+    const j = await res.json();
+    return { content: [{ type:'text', text: JSON.stringify(j, null, 2) }] };
+  }
+);
+
+server.tool(
+  'relo_transcribe',
+  'Transcribe a video with word timestamps (local Whisper/mlx-whisper). Returns text, segments, words, and suggested cut segments.',
+  { input_video_path: z.string().describe('Absolute path to source video') },
+  async (args) => {
+    const input = args.input_video_path;
+    if (!fs.existsSync(input)) throw new Error(`Input video not found: ${input}`);
+    const status = await ensureServer();
+    if (!status.running) {
+      const child = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname)), detached: true, stdio: 'ignore' });
+      child.unref();
+      for (let i=0;i<20;i++) { await new Promise(r=>setTimeout(r,300)); try { const res = await fetch('http://localhost:4173/api/designs'); if (res.ok) break; } catch {} }
+    }
+    const fd = new FormData();
+    fd.append('video', new Blob([fs.readFileSync(input)]), path.basename(input));
+    const res = await fetch('http://localhost:4173/api/transcribe', { method:'POST', body: fd });
     const j = await res.json();
     return { content: [{ type:'text', text: JSON.stringify(j, null, 2) }] };
   }

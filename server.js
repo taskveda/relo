@@ -7,6 +7,7 @@ import os from 'os';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname));
 const app = express();
 const upload = multer({ dest: path.join(os.tmpdir(), 'relo-uploads') });
 const uploadFields = upload.fields([{ name: 'video', maxCount: 1 }, { name: 'music', maxCount: 1 }]);
@@ -30,12 +31,14 @@ const DESIGNS = {
   rose:    { name: 'Rose',          fg:'#FFE3EC', box:'#2A0F18', boxAlpha:0.60, size:70, subSize:40 },
 };
 
-function run(cmd, args) {
+function run(cmd, args, opts={}) {
   return new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts });
+    let out = '';
     let err = '';
+    p.stdout.on('data', d => { out += d.toString(); if (out.length > 200000) out = out.slice(-200000); });
     p.stderr.on('data', d => { err += d.toString(); if (err.length > 12000) err = err.slice(-12000); });
-    p.on('close', code => code === 0 ? resolve(err) : reject(new Error(err || `${cmd} exited ${code}`)));
+    p.on('close', code => code === 0 ? resolve({out, err}) : reject(new Error(err || out || `${cmd} exited ${code}`)));
   });
 }
 
@@ -199,27 +202,246 @@ async function buildSfxTrack(events, duration, outPath){
   return outPath;
 }
 
-function parseTranscriptToAss(text, W, H, styleName='bold'){
-  // very small caption generator: split words into lines and show chunks
-  const clean = String(text||'').replace(/\r/g,'').trim();
-  if(!clean) return null;
-  const words = clean.split(/\s+/).filter(Boolean);
+function parseTimedCaptions(inputText, totalDuration=10){
+  const text = String(inputText||'').replace(/\r/g,'').trim();
+  if(!text) return [];
+  // JSON segments [{start,end,text}] or whisper json
+  try {
+    const j = JSON.parse(text);
+    const arr = Array.isArray(j) ? j : (Array.isArray(j.segments) ? j.segments : (Array.isArray(j.words) ? j.words : null));
+    if (arr) {
+      // if words, group into chunks
+      if (arr.length && arr[0].word && !arr[0].text) {
+        return groupWordsToCaptions(arr.map(w=>({word:String(w.word||'').trim(), start:+(w.start||0), end:+(w.end||((+w.start||0)+0.3))})), 4);
+      }
+      return arr.map(s=>({start:+(s.start||0), end:+(s.end||((+s.start||0)+2)), text:String(s.text||s.word||'').trim()})).filter(s=>s.text && s.end>s.start);
+    }
+  } catch {}
+  // SRT/VTT
+  if (/-->/.test(text)) {
+    const blocks = text.replace(/^WEBVTT.*\n+/,'').split(/\n\n+/);
+    const out=[];
+    for (const b of blocks){
+      const lines=b.split('\n').map(x=>x.trim()).filter(Boolean);
+      const tline = lines.find(l=>l.includes('-->'));
+      if(!tline) continue;
+      const m=tline.match(/(\d+:)?(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+:)?(\d+):(\d+)[,.](\d+)/);
+      if(!m) continue;
+      const p=(h,mi,s,ms)=>((parseInt(h||'0')*3600)+(parseInt(mi)*60)+parseInt(s)+(parseInt(ms)/1000));
+      const start=p(m[1],m[2],m[3],m[4]); const end=p(m[5],m[6],m[7],m[8]);
+      const txt = lines.filter(l=>l!==tline && !/^\d+$/.test(l)).join(' ').trim();
+      if(txt) out.push({start,end,text:txt});
+    }
+    if(out.length) return out;
+  }
+  // plain text -> timed chunks
+  const words = text.split(/\s+/).filter(Boolean);
   const chunks=[]; let cur=[]; 
   for (const w of words){ cur.push(w); if(cur.length>=4){ chunks.push(cur.join(' ')); cur=[]; } }
   if(cur.length) chunks.push(cur.join(' '));
-  const dur = Math.max(1.2, Math.min(2.2, 8/Math.max(1,chunks.length)));
-  const style = (DESIGNS[styleName]||DESIGNS.bold);
-  const primary = style.fg.replace('#','');
-  const bb = primary.length===6 ? `&H00${primary.slice(4,6)}${primary.slice(2,4)}${primary.slice(0,2)}` : '&H00FFFFFF';
-  const header = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Relo,Arial,${Math.round((style.size||72)*0.75)},${bb},&H000000FF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,3,2,0,2,60,60,90,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n`;
-  let t=0; let body='';
-  for (const c of chunks){
-    const s=t; const e=t+dur; t=e;
-    const fmt = (x)=>{const hh=Math.floor(x/3600), mm=Math.floor((x%3600)/60), ss=Math.floor(x%60), cs=Math.floor((x%1)*100); return `${hh}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;};
-    const txt = c.replace(/,/g,' ').replace(/\n/g,' ');
-    body += `Dialogue: 0,${fmt(s)},${fmt(e)},Relo,,0,0,0,,{\\fad(80,80)}${txt}\n`;
+  const dur = Math.max(1.0, Math.min(2.4, (totalDuration||chunks.length*1.6)/Math.max(1,chunks.length)));
+  let t=0;
+  return chunks.map(c=>{ const s=t; const e=t+dur; t=e; return {start:s,end:e,text:c}; });
+}
+
+function groupWordsToCaptions(words, n=4){
+  const out=[]; let cur=[]; 
+  for (const w of words){
+    if(!w.word) continue;
+    cur.push(w);
+    if (cur.length >= n){
+      out.push({start:cur[0].start, end:cur[cur.length-1].end || (cur[cur.length-1].start+0.3), text:cur.map(x=>x.word).join(' ').trim()});
+      cur=[];
+    }
   }
-  return header+body;
+  if(cur.length) out.push({start:cur[0].start, end:cur[cur.length-1].end || (cur[cur.length-1].start+0.4), text:cur.map(x=>x.word).join(' ').trim()});
+  return out.filter(x=>x.text);
+}
+
+async function transcribeWithWhisper(input){
+  // uses mlx_whisper (Apple Silicon) from local venv
+  const venvPy = path.join(ROOT, '.venv', 'bin', 'python');
+  const py = fs.existsSync(venvPy) ? venvPy : 'python3';
+  // ensure extension for ffmpeg decoder
+  let src = input;
+  let tmpCopy = null;
+  if (!path.extname(input)) {
+    tmpCopy = input + '.mp4';
+    try { fs.copyFileSync(input, tmpCopy); src = tmpCopy; } catch {}
+  }
+  const code = `import json, sys
+try:
+    import mlx_whisper
+    r = mlx_whisper.transcribe(sys.argv[1], path_or_hf_repo='mlx-community/whisper-tiny-mlx', word_timestamps=True)
+    words=[]
+    segs=[]
+    for s in r.get('segments',[]):
+        seg={'start':float(s.get('start',0) or 0),'end':float(s.get('end',0) or 0),'text':(s.get('text') or '').strip()}
+        segs.append(seg)
+        for w in s.get('words',[]):
+            words.append({'word':(w.get('word') or '').strip(),'start':float(w.get('start',0) or 0),'end':float(w.get('end',0) or 0)})
+    print(json.dumps({'text':(r.get('text') or '').strip(),'segments':segs,'words':words}))
+except Exception as e:
+    import traceback
+    print(json.dumps({'error':str(e), 'trace': traceback.format_exc()[-500:]}))
+`;
+  const tmpPy = path.join(os.tmpdir(), `relo-transcribe-${Date.now()}.py`);
+  fs.writeFileSync(tmpPy, code);
+  try {
+    const {out, err} = await run(py, [tmpPy, src]);
+    const raw = String(out || '').trim();
+    const line = raw.split('\n').filter(Boolean).pop() || '{}';
+    let j;
+    try { j = JSON.parse(line); } catch { throw new Error('Transcribe parse failed: ' + raw.slice(-300) + ' | err:' + String(err||'').slice(-300)); }
+    if (j.error) throw new Error(j.error);
+    return { text: j.text || '', segments: Array.isArray(j.segments)?j.segments:[], words: Array.isArray(j.words)?j.words:[] };
+  } finally {
+    try{fs.unlinkSync(tmpPy);}catch{}
+    if (tmpCopy) { try{fs.unlinkSync(tmpCopy);}catch{} }
+  }
+}
+
+function computeWordCutSegments(words, duration, pad=0.08, maxGap=0.45){
+  // keep spans where words exist; remove long gaps
+  const cleaned = (words||[]).filter(w=>String(w.word||'').trim() && isFinite(w.start) && isFinite(w.end)).sort((a,b)=>a.start-b.start);
+  if (!cleaned.length) return [];
+  const segs=[];
+  let s=Math.max(0, cleaned[0].start - pad);
+  let e=Math.min(duration||cleaned[0].end, cleaned[0].end + pad);
+  for (let i=1;i<cleaned.length;i++){
+    const w=cleaned[i];
+    const gap = w.start - e;
+    if (gap > maxGap){
+      segs.push({start:s,end:Math.max(s,e)});
+      s=Math.max(0, w.start - pad);
+    }
+    e=Math.max(e, Math.min(duration||w.end+pad, w.end + pad));
+  }
+  segs.push({start:s,end:Math.max(s, Math.min(duration||e, e))});
+  return segs.filter(x=>x.end-x.start>=0.25);
+}
+
+async function renderCutFromSegments(input, segments, outPath){
+  // cut and concat segments using ffmpeg filter_complex
+  if(!segments.length) throw new Error('No segments to keep');
+  const segs = segments.slice(0,60); // safety
+  const hasAudio = await new Promise((resolve) => {
+    const p = spawn('ffprobe', ['-v','error','-select_streams','a','-show_entries','stream=codec_type','-of','csv=p=0', input]);
+    let outp=''; p.stdout.on('data',d=>outp+=d.toString()); p.on('close',()=>resolve(outp.includes('audio')));
+  });
+  let parts, concat, args;
+  if (hasAudio) {
+    parts = segs.map((s,i)=>`[0:v]trim=start=${s.start.toFixed(3)}:end=${s.end.toFixed(3)},setpts=PTS-STARTPTS[v${i}];[0:a]atrim=start=${s.start.toFixed(3)}:end=${s.end.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`).join(';');
+    concat = segs.map((_,i)=>`[v${i}][a${i}]`).join('') + `concat=n=${segs.length}:v=1:a=1[v][a]`;
+    args=['-y','-i',input,'-filter_complex', parts+';'+concat, '-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-crf','23','-c:a','aac','-b:a','160k','-movflags','+faststart', outPath];
+  } else {
+    parts = segs.map((s,i)=>`[0:v]trim=start=${s.start.toFixed(3)}:end=${s.end.toFixed(3)},setpts=PTS-STARTPTS[v${i}]`).join(';');
+    concat = segs.map((_,i)=>`[v${i}]`).join('') + `concat=n=${segs.length}:v=1:a=0[v]`;
+    args=['-y','-i',input,'-filter_complex', parts+';'+concat, '-map','[v]','-c:v','libx264','-preset','veryfast','-crf','23','-movflags','+faststart', outPath];
+  }
+  await run('ffmpeg', args);
+  return outPath;
+}
+
+async function makeCaptionOverlays(captions, design, W, H, yPos, tmpDir, id, totalDur=10){
+  const py = `
+from PIL import Image, ImageDraw, ImageFont
+import json,sys,os
+cfg=json.loads(sys.argv[1])
+W,H=cfg['W'],cfg['H']
+def font(size):
+    for p in ['/System/Library/Fonts/Supplemental/Arial Bold.ttf','/System/Library/Fonts/Supplemental/Arial.ttf','/Library/Fonts/Arial Bold.ttf','/System/Library/Fonts/Helvetica.ttc']:
+        try: return ImageFont.truetype(p,size)
+        except: pass
+    return ImageFont.load_default()
+def wrap(draw,text,f,max_w):
+    words=text.split(); lines=[]; cur=''
+    for w in words:
+        test=(cur+' '+w).strip()
+        b=draw.textbbox((0,0),test,font=f)
+        if b[2]-b[0] <= max_w or not cur: cur=test
+        else: lines.append(cur); cur=w
+    if cur: lines.append(cur)
+    return lines[:3]
+fg=tuple(int(cfg['fg'].lstrip('#')[i:i+2],16) for i in (0,2,4))+(255,)
+sub_fg=(255,255,255,255) if sum(fg[:3])/3>=140 else (20,20,20,255)
+stroke=(0,0,0,220) if sum(fg[:3])/3>=140 else (255,255,255,180)
+for i,c in enumerate(cfg['captions']):
+    img=Image.new('RGBA',(W,H),(0,0,0,0))
+    draw=ImageDraw.Draw(img)
+    text=c['text']
+    size=cfg['size']
+    f=font(size)
+    lines=wrap(draw,text,f,int(W*0.86))
+    pad_x,pad_y=28,22
+    line_h=int(size*1.25)
+    block_h=line_h*len(lines)+pad_y*2
+    top=int(cfg['y']-block_h/2)
+    if cfg['boxAlpha']>0:
+        box=Image.new('RGBA',(W,block_h+10),(0,0,0,0))
+        bd=ImageDraw.Draw(box)
+        bd.rounded_rectangle([int(W*0.06),0,int(W*0.94),block_h],radius=18,fill=(0,0,0,int(255*cfg['boxAlpha'])))
+        img.alpha_composite(box,(0,top))
+    y=top+pad_y
+    for line in lines:
+        b=draw.textbbox((0,0),line,font=f); tw=b[2]-b[0]; x=int((W-tw)/2)
+        for dx,dy in [(-2,0),(2,0),(0,-2),(0,2),(-2,-2),(2,2),(-2,2),(2,-2)]:
+            draw.text((x+dx,y+dy),line,font=f,fill=stroke)
+        draw.text((x,y),line,font=f,fill=fg)
+        y+=line_h
+    out=os.path.join(cfg['dir'], f"{cfg['id']}-cap-{i}.png")
+    img.save(out)
+# transparent empty frame
+Image.new('RGBA',(W,H),(0,0,0,0)).save(os.path.join(cfg['dir'], f"{cfg['id']}-cap-empty.png"))
+`;
+  const cfg = JSON.stringify({W,H,fg:design.fg,boxAlpha:design.boxAlpha,size:Math.round((design.size||72)*0.8),y:yPos,captions,captionsCount:captions.length,dir:tmpDir,id});
+  await run('python3',['-c',py,cfg]);
+
+  // build a single caption timeline video (black bg, colorkeyed) so we overlay once
+  const listPath = path.join(tmpDir, `relo-caps-${id}.txt`);
+  const empty = path.join(tmpDir, `${id}-cap-empty.png`);
+  // make black-bg versions (for colorkey)
+  // regenerate as black background by converting alpha over black via ffmpeg later; simpler: rebuild PNGs on black bg
+  const py2 = `
+from PIL import Image
+import json,sys,os
+cfg=json.loads(sys.argv[1])
+W,H=cfg['W'],cfg['H']
+for i in range(cfg['n']):
+    p=os.path.join(cfg['dir'], f"{cfg['id']}-cap-{i}.png")
+    if os.path.exists(p):
+        img=Image.open(p).convert('RGBA')
+        bg=Image.new('RGBA',(W,H),(2,2,2,255))
+        bg.alpha_composite(img)
+        bg.convert('RGB').save(p.replace('.png','.jpg'), quality=95)
+Image.new('RGB',(W,H),(2,2,2)).save(os.path.join(cfg['dir'], f"{cfg['id']}-cap-empty.jpg"), quality=95)
+`;
+  await run('python3',['-c',py2, JSON.stringify({W,H,dir:tmpDir,id,n:captions.length})]);
+
+  const emptyJpg = path.join(tmpDir, `${id}-cap-empty.jpg`);
+  const entries = [];
+  let t = 0;
+  for (let i=0;i<captions.length;i++){
+    const c = captions[i];
+    const start = Math.max(0, +c.start||0);
+    const end = Math.max(start+0.2, +c.end|| (start+1.5));
+    if (start > t) entries.push({file: emptyJpg, dur: start - t});
+    entries.push({file: path.join(tmpDir, `${id}-cap-${i}.jpg`), dur: Math.max(0.2, end - Math.max(t,start))});
+    t = Math.max(t, end);
+  }
+  if (t < totalDur) entries.push({file: emptyJpg, dur: Math.max(0.1, totalDur - t)});
+  if (!entries.length) entries.push({file: emptyJpg, dur: Math.max(0.1,totalDur)});
+  let list = '';
+  for (const e of entries){ list += `file '${e.file.replace(/'/g,"'\\''")}'\n` + `duration ${e.dur.toFixed(3)}\n`; }
+  const last = entries[entries.length-1];
+  list += `file '${last.file.replace(/'/g,"'\\''")}'\n`;
+  fs.writeFileSync(listPath, list);
+  const outVid = path.join(tmpDir, `relo-caps-${id}.mp4`);
+  await run('ffmpeg',['-y','-f','concat','-safe','0','-i',listPath,'-vf','fps=30,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','23','-t', String(totalDur), outVid]);
+  // clean
+  for (let i=0;i<captions.length;i++){ try{fs.unlinkSync(path.join(tmpDir, `${id}-cap-${i}.png`));}catch{} try{fs.unlinkSync(path.join(tmpDir, `${id}-cap-${i}.jpg`));}catch{} }
+  try{fs.unlinkSync(empty);}catch{}; try{fs.unlinkSync(emptyJpg);}catch{}; try{fs.unlinkSync(listPath);}catch{}
+  return { video: outVid, colorkey: true };
 }
 
 app.get('/api/analyze', async (req,res)=>{
@@ -238,6 +460,25 @@ app.post('/api/analyze', uploadFields, async (req,res)=>{
   } catch(e){
     res.status(500).json({error:'Analyze failed', detail:String(e.message||e).slice(-300)});
   } finally { fs.unlink(input,()=>{}); }
+});
+
+app.post('/api/transcribe', uploadFields, async (req,res)=>{
+  const input=req.files?.video?.[0]?.path;
+  if(!input) return res.status(400).json({error:'Upload a video file.'});
+  const ext = path.extname(req.files?.video?.[0]?.originalname || '') || '.mp4';
+  const input2 = input + ext;
+  try {
+    try{fs.copyFileSync(input, input2);}catch{ /* fallback */ }
+    const src = fs.existsSync(input2) ? input2 : input;
+    const t = await transcribeWithWhisper(src);
+    const info = await probeVideo(src);
+    const segments = t.segments || [];
+    const words = t.words || [];
+    const cutSegments = computeWordCutSegments(words, info.duration || 0, 0.08, 0.45);
+    res.json({ ok:true, text:t.text||'', segments, words, suggestedCutSegments: cutSegments, duration: info.duration });
+  } catch(e){
+    res.status(500).json({error:'Transcribe failed', detail:String(e.message||e).slice(-500)});
+  } finally { fs.unlink(input,()=>{}); try{fs.unlinkSync(input2);}catch{} }
 });
 
 app.post('/api/clone-style', uploadFields, async (req,res)=>{
@@ -287,6 +528,8 @@ app.post('/api/render', upload.fields([{ name: 'video', maxCount: 1 }, { name: '
     const quality = ['fast','high'].includes(req.body.quality) ? req.body.quality : 'fast';
     const musicVol = Math.max(0, Math.min(1, parseFloat(req.body.musicVol || '0.25') || 0.25));
     const silenceCut = req.body.silenceCut === '1' || req.body.silenceCut === 'true';
+    const transcriptCut = req.body.transcriptCut === '1' || req.body.transcriptCut === 'true';
+    const autoCaptions = req.body.autoCaptions === '1' || req.body.autoCaptions === 'true';
     const noiseDb = String(req.body.noiseDb || '-30dB');
     const minSilence = Math.max(0.1, parseFloat(req.body.minSilence || '0.35') || 0.35);
     const captionsText = String(req.body.captions || '').trim();
@@ -300,29 +543,68 @@ app.post('/api/render', upload.fields([{ name: 'video', maxCount: 1 }, { name: '
     if (position === 'center') { yTitle = Math.round(H * 0.46); ySub = Math.round(H * 0.60); }
     if (position === 'top') { yTitle = Math.round(H * 0.18); ySub = Math.round(H * 0.32); }
 
-    // silence-cut (lite): trim leading/trailing silence
-    if (silenceCut) {
-      const info = await probeVideo(input);
-      const silences = await detectSilences(input, noiseDb, minSilence);
+    let workInput = input;
+    let transcript = null;
+    let transcriptWords = [];
+    let transcriptSegments = [];
+
+    // transcript-based cut (word-level) and/or auto captions
+    if (transcriptCut || (autoCaptions && !captionsText)) {
+      try {
+        transcript = await transcribeWithWhisper(input);
+        transcriptWords = transcript.words || [];
+        transcriptSegments = transcript.segments || [];
+        if (transcriptCut && transcriptWords.length) {
+          const info = await probeVideo(input);
+          const cutSegs = computeWordCutSegments(transcriptWords, info.duration || 0, 0.08, 0.45);
+          if (cutSegs.length > 0) {
+            const cutPath = path.join(tmp, `relo-cut-${id}.mp4`);
+            await renderCutFromSegments(input, cutSegs, cutPath);
+            workInput = cutPath;
+            start = 0; duration = 0; // new timeline
+          }
+        }
+      } catch (e) {
+        console.error('Transcript pipeline warning:', e.message || e);
+      }
+    }
+
+    // silence-cut (lite): only when no transcript cut
+    if (silenceCut && !(transcriptCut && workInput !== input)) {
+      const info = await probeVideo(workInput);
+      const silences = await detectSilences(workInput, noiseDb, minSilence);
       const keeps = keepSegments(info.duration || 0, silences, 0.12);
       if (keeps.length) {
-        // use the main keep window (largest segment) for robustness
         const main = keeps.sort((a,b)=>(b.end-b.start)-(a.end-a.start))[0];
         if (start === 0 && duration === 0) { start = main.start; duration = Math.max(0, main.end - main.start); }
       }
     }
 
-    // captions: ffmpeg build may not have libass; fall back to using transcript as title text
-    let captionsAsTitle = '';
-    if (captionsText && !title && !subtitle) {
-      const words = captionsText.split(/\s+/).filter(Boolean);
-      captionsAsTitle = words.slice(0,8).join(' ');
-      // keep full captions for potential future use
+    // captions source priority: explicit captionsText -> auto transcript
+    let captionSource = captionsText;
+    let timedCaptions = [];
+    if (captionSource) {
+      const infoC = await probeVideo(workInput);
+      timedCaptions = parseTimedCaptions(captionSource, duration || infoC.duration || 30);
+    } else if (autoCaptions && transcript) {
+      if (transcriptWords && transcriptWords.length && workInput === input) {
+        timedCaptions = groupWordsToCaptions(transcriptWords.map(w=>({word:String(w.word||'').trim(), start:+w.start||0, end:+w.end||((+w.start||0)+0.3)})), 4);
+      } else if (transcriptSegments && transcriptSegments.length) {
+        // cut changed timeline; place segments sequentially by text
+        const info2 = await probeVideo(workInput);
+        const total = duration || info2.duration || 30;
+        timedCaptions = parseTimedCaptions(transcript.text || transcriptSegments.map(s=>s.text).join(' '), total);
+      } else if (transcript.text) {
+        const info2 = await probeVideo(workInput);
+        timedCaptions = parseTimedCaptions(transcript.text, duration || info2.duration || 30);
+      }
     }
-    const assPath = null; // libass not guaranteed in this ffmpeg build
 
-    const overlayTitle = title || captionsAsTitle || '';
+    const overlayTitle = title || (!timedCaptions.length && (captionSource || transcript?.text) ? String(captionSource || transcript?.text || '').split(/\s+/).slice(0,8).join(' ') : '');
     await makeOverlay({ title: overlayTitle, subtitle, design, width: W, height: H, outPath: overlay, yTitle, ySub });
+
+    const captionOverlays = timedCaptions.length ? await makeCaptionOverlays(timedCaptions.slice(0,60), design, W, H, ySub, tmp, id, (duration || (await probeVideo(workInput)).duration || 10)) : null;
+    const captionVideo = captionOverlays && captionOverlays.video ? captionOverlays.video : null;
 
     const filters = [`scale=${W}:${H}:force_original_aspect_ratio=increase`,`crop=${W}:${H}`];
     if (zoom) {
@@ -338,26 +620,15 @@ app.post('/api/render', upload.fields([{ name: 'video', maxCount: 1 }, { name: '
     if (grade === 'fade') filters.push('eq=contrast=1.02:saturation=1.05:brightness=0.01','format=yuv420p');
     filters.push('format=yuv420p');
 
-    let vf = filters.join(',') + ',overlay=0:0';
-    vf += '[vout]';
-
-    const args = ['-y'];
-    if (start > 0) args.push('-ss', String(start));
-    args.push('-i', input, '-i', overlay);
-    if (music) args.push('-i', music);
-    if (duration > 0) args.push('-t', String(duration));
-
     const hasAudio = await new Promise((resolve) => {
-      const p = spawn('ffprobe', ['-v','error','-select_streams','a','-show_entries','stream=codec_type','-of','csv=p=0', input]);
+      const p = spawn('ffprobe', ['-v','error','-select_streams','a','-show_entries','stream=codec_type','-of','csv=p=0', workInput]);
       let outp=''; p.stdout.on('data',d=>outp+=d.toString()); p.on('close',()=>resolve(outp.includes('audio')));
     });
 
-    let filterScriptPath = null;
-    const useFilterScript = false;
     let sfxPath = null;
     if (sfx !== 'none') {
       sfxPath = path.join(tmp, `relo-sfx-${id}.wav`);
-      const renderDur = duration > 0 ? duration : Math.max(1, (await probeVideo(input)).duration - start);
+      const renderDur = duration > 0 ? duration : Math.max(1, (await probeVideo(workInput)).duration - start);
       const events = [];
       if (sfx === 'pop' || sfx === 'auto') events.push({type:'pop', at:0.15});
       if (sfx === 'whoosh' || sfx === 'auto') events.push({type:'whoosh', at:Math.min(0.8, Math.max(0.2, renderDur*0.15))});
@@ -367,64 +638,47 @@ app.post('/api/render', upload.fields([{ name: 'video', maxCount: 1 }, { name: '
       await buildSfxTrack(events, renderDur, sfxPath);
     }
 
-    if (music && sfxPath) {
-      // video + original? + music + sfx
-      const aLabels = [];
-      let filter = `${vf};`;
-      let idx = 2; // 0 video 1 overlay 2 music 3 sfx
-      if (hasAudio) { filter += `[0:a]volume=1.0[a0];`; aLabels.push('[a0]'); }
-      filter += `[2:a]volume=${musicVol}[m];`; aLabels.push('[m]');
-      filter += `[3:a]volume=0.8[sfx];`; aLabels.push('[sfx]');
-      filter += `${aLabels.join('')}amix=inputs=${aLabels.length}:duration=first:dropout_transition=2[aout]`;
-      args.push('-i', sfxPath);
-      // rebuild args properly: need sfx as input after music
-      // easier: handle by constructing full args below
-      // (fallthrough won't work) 
+    // build inputs: 0 video, 1 base overlay, then music, then sfx (caption video is a second pass for reliability)
+    const renderDur = duration > 0 ? duration : Math.max(1, (await probeVideo(workInput)).duration - start);
+    const args = ['-y'];
+    if (start > 0) args.push('-ss', String(start));
+    args.push('-i', workInput);
+    args.push('-i', overlay);
+    let musicIdx = -1, sfxIdx = -1;
+    const baseCount = 2;
+    if (music) { musicIdx = baseCount; args.push('-i', music); }
+    if (sfxPath) { sfxIdx = baseCount + (music ? 1 : 0); args.push('-i', sfxPath); }
+    if (duration > 0) args.push('-t', String(duration));
+    else args.push('-t', String(renderDur));
+
+    let vgraph = `[0:v]${filters.join(',')}[v0];[v0][1:v]overlay=0:0:eof_action=repeat[vout]`;
+    let agraph = '';
+    const aLabels = [];
+    if (hasAudio) { agraph += `;[0:a]volume=1.0[a0]`; aLabels.push('[a0]'); }
+    if (musicIdx >= 0) { agraph += `;[${musicIdx}:a]volume=${musicVol}[am]`; aLabels.push('[am]'); }
+    if (sfxIdx >= 0) { agraph += `;[${sfxIdx}:a]volume=0.8[asfx]`; aLabels.push('[asfx]'); }
+    if (aLabels.length > 1) {
+      agraph += `;${aLabels.join('')}amix=inputs=${aLabels.length}:duration=first:dropout_transition=2[aout]`;
+    } else if (aLabels.length === 1) {
+      agraph += `;${aLabels[0]}anull[aout]`;
     }
 
-    // simpler audio graph handling
-    if (music && sfxPath) {
-      // rebuild
-      const args2 = ['-y'];
-      if (start > 0) args2.push('-ss', String(start));
-      args2.push('-i', input, '-i', overlay, '-i', music, '-i', sfxPath);
-      if (duration > 0) args2.push('-t', String(duration));
-      let filter = `${vf};`;
-      const aLabels=[];
-      if (hasAudio) { filter += `[0:a]volume=1.0[a0];`; aLabels.push('[a0]'); }
-      filter += `[2:a]volume=${musicVol}[m];[3:a]volume=0.8[sfx];`; aLabels.push('[m]','[sfx]');
-      filter += `${aLabels.join('')}amix=inputs=${aLabels.length}:duration=first:dropout_transition=2[aout]`;
-      args2.push('-filter_complex', filter, '-map','[vout]','-map','[aout]');
-      args2.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart','-c:a','aac','-b:a','160k','-shortest', out);
-      await run('ffmpeg', args2);
-    } else if (music) {
-      if (hasAudio) {
-        args.push('-filter_complex', `${vf};[0:a]volume=1.0[a0];[2:a]volume=${musicVol}[a1];[a0][a1]amix=inputs=2:duration=first:dropout_transition=2[aout]`);
-        args.push('-map','[vout]','-map','[aout]');
-      } else {
-        args.push('-filter_complex', `${vf};[1:a]volume=${musicVol}[aout]`);
-        args.push('-map','[vout]','-map','[aout]');
-      }
-      args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart','-c:a','aac','-b:a','160k','-shortest', out);
-      await run('ffmpeg', args);
-    } else if (sfxPath) {
-      args.push('-i', sfxPath);
-      let filter = `${vf};`;
-      const aLabels=[];
-      if (hasAudio) { filter += `[0:a]volume=1.0[a0];`; aLabels.push('[a0]'); }
-      filter += `[2:a]volume=0.8[sfx];`; aLabels.push('[sfx]');
-      filter += `${aLabels.join('')}amix=inputs=${aLabels.length}:duration=first:dropout_transition=2[aout]`;
-      args.push('-filter_complex', filter, '-map','[vout]','-map','[aout]');
-      args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart','-c:a','aac','-b:a','160k','-shortest', out);
-      await run('ffmpeg', args);
-    } else {
-      args.push('-filter_complex', vf);
-      args.push('-map','[vout]');
-      if (hasAudio) args.push('-map','0:a?');
-      args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart');
-      if (hasAudio) args.push('-c:a','aac','-b:a','160k');
-      args.push('-shortest', out);
-      await run('ffmpeg', args);
+    const filter = vgraph + agraph;
+    args.push('-filter_complex', filter, '-map','[vout]');
+    if (aLabels.length) args.push('-map','[aout]');
+    args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart');
+    if (aLabels.length) args.push('-c:a','aac','-b:a','160k');
+    args.push('-shortest', out);
+
+    await run('ffmpeg', args);
+
+    // pass 2: burn timed captions (single overlay) if present
+    if (captionVideo && fs.existsSync(out)) {
+      const out2 = path.join(tmp, `relo-cap-${id}.mp4`);
+      const capArgs = ['-y','-i', out, '-i', captionVideo, '-filter_complex', "[1:v]colorkey=0x020202:0.08:0.0[cap];[0:v][cap]overlay=0:0:eof_action=repeat[vout]", '-map','[vout]','-map','0:a?','-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-c:a','copy','-movflags','+faststart', out2];
+      await run('ffmpeg', capArgs);
+      try{fs.unlinkSync(out);}catch{}
+      fs.renameSync(out2, out);
     }
 
     await run('ffmpeg', args);
@@ -440,8 +694,10 @@ app.post('/api/render', upload.fields([{ name: 'video', maxCount: 1 }, { name: '
     fs.unlink(input, ()=>{});
     if (music) fs.unlink(music, ()=>{});
     fs.unlink(overlay, ()=>{});
-    try{ if (assPath) fs.unlinkSync(assPath);}catch{}
-    try{ if (sfxPath) fs.unlinkSync(sfxPath);}catch{}
+    try{ if (typeof workInput !== 'undefined' && workInput && workInput !== input) fs.unlinkSync(workInput);}catch{}
+    try{ if (typeof assPath !== 'undefined' && assPath) fs.unlinkSync(assPath);}catch{}
+    try{ if (typeof sfxPath !== 'undefined' && sfxPath) fs.unlinkSync(sfxPath);}catch{}
+    try{ if (typeof captionVideo !== 'undefined' && captionVideo) fs.unlinkSync(captionVideo);}catch{}
   }
 });
 
