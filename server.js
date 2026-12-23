@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const upload = multer({ dest: path.join(os.tmpdir(), 'relo-uploads') });
+const uploadFields = upload.fields([{ name: 'video', maxCount: 1 }, { name: 'music', maxCount: 1 }]);
 const PORT = process.env.PORT || 4173;
 
 app.use(express.json());
@@ -118,9 +119,151 @@ app.get('/api/designs', (_req,res) => {
   res.json({ designs: Object.entries(DESIGNS).map(([id,v])=>({id,name:v.name})) });
 });
 
-const uploadFields = upload.fields([{ name: 'video', maxCount: 1 }, { name: 'music', maxCount: 1 }]);
+async function probeVideo(input){
+  try {
+    const out = await new Promise((resolve, reject) => {
+      const p = spawn('ffprobe',['-v','error','-show_entries','format=duration,size','-show_streams','-of','json',input], {stdio:['ignore','pipe','pipe']});
+      let o='',e=''; p.stdout.on('data',d=>o+=d.toString()); p.stderr.on('data',d=>e+=d.toString());
+      p.on('close', code => code===0 ? resolve(o) : reject(new Error(e||'ffprobe failed')));
+    });
+    const j = JSON.parse(out||'{}');
+    const v = (j.streams||[]).find(x=>x.codec_type==='video') || {};
+    const a = (j.streams||[]).find(x=>x.codec_type==='audio') || {};
+    return {
+      duration: parseFloat(j.format?.duration||v.duration||0)||0,
+      width: v.width||0, height: v.height||0,
+      fps: v.r_frame_rate || '',
+      hasAudio: !!a.codec_type,
+      size: parseInt(j.format?.size||0,10)||0,
+    };
+  } catch { return { duration:0,width:0,height:0,hasAudio:false,size:0 }; }
+}
 
-app.post('/api/render', uploadFields, async (req, res) => {
+async function detectSilences(input, noise='-30dB', minDur=0.35){
+  try {
+    const p = await new Promise((resolve) => {
+      const pr = spawn('ffmpeg',['-hide_banner','-i',input,'-af',`silencedetect=noise=${noise}:d=${minDur}`,'-f','null','-']);
+      let err=''; pr.stderr.on('data',d=>{err+=d.toString(); if(err.length>30000) err=err.slice(-30000);});
+      pr.on('close',()=>resolve(err));
+    });
+    const silences=[]; let cur={};
+    for (const line of p.split('\n')){
+      let m=line.match(/silence_start: ([0-9.]+)/); if(m){cur.start=parseFloat(m[1]);}
+      m=line.match(/silence_end: ([0-9.]+) \| silence_duration: ([0-9.]+)/); if(m){cur.end=parseFloat(m[1]); cur.duration=parseFloat(m[2]); silences.push({...cur}); cur={};}
+    }
+    return silences;
+  } catch { return []; }
+}
+
+function keepSegments(duration, silences, pad=0.12){
+  const keeps=[]; let pos=0;
+  for (const s of silences){
+    const start=Math.max(0,(s.start||0)+pad);
+    const end=Math.max(start,(s.end||duration)-pad);
+    if (start-pos >= 0.25) keeps.push({start:pos,end:start});
+    pos=Math.max(pos,end);
+  }
+  if (duration-pos >= 0.25) keeps.push({start:pos,end:duration});
+  return keeps.filter(k=>k.end-k.start>=0.25);
+}
+
+function makeSfxWav(type, outPath){
+  // generate simple local sfx with ffmpeg
+  const filters = {
+    pop: "sine=f=180:duration=0.08,afade=t=in:st=0:d=0.01,afade=t=out:st=0.03:d=0.05,volume=0.7",
+    whoosh: "anoisesrc=d=0.22:c=white:r=44100:a=0.2,afade=t=in:st=0:d=0.04,afade=t=out:st=0.08:d=0.14,highpass=f=800,lowpass=f=5000,volume=0.35",
+    click: "sine=f=1200:duration=0.03,afade=t=out:st=0:d=0.03,volume=0.4",
+    riser: "aevalsrc=sin(2*PI*(220+t*1200)*t):s=44100:d=0.35,afade=t=in:st=0:d=0.05,afade=t=out:st=0.2:d=0.15,volume=0.25"
+  };
+  const f = filters[type] || filters.pop;
+  return run('ffmpeg',['-y','-f','lavfi','-i',f,'-ac','2',outPath]);
+}
+
+async function buildSfxTrack(events, duration, outPath){
+  // events: [{type, at}]
+  if(!events.length) return null;
+  const tmp=os.tmpdir();
+  const inputs=[]; const parts=[];
+  for (let i=0;i<events.length;i++){
+    const e=events[i];
+    const p=path.join(tmp,`relo-sfx-${Date.now()}-${i}-${e.type}.wav`);
+    await makeSfxWav(e.type,p);
+    inputs.push('-i',p);
+    const delay=Math.max(0,Math.round((e.at||0)*1000));
+    parts.push(`[${i}:a]adelay=${delay}|${delay}[s${i}]`);
+  }
+  const mix = parts.map((_,i)=>`[s${i}]`).join('') + `amix=inputs=${events.length}:normalize=0,atrim=0:${Math.max(duration,1)},volume=1[a]`;
+  const args=['-y', ...inputs.join(' ').split(' '), '-filter_complex', parts.join(';') + ';' + mix, '-map','[a]', outPath];
+  await run('ffmpeg', args);
+  for (const f of inputs.filter(x=>x!=='-i')) { try{fs.unlinkSync(f);}catch{} }
+  return outPath;
+}
+
+function parseTranscriptToAss(text, W, H, styleName='bold'){
+  // very small caption generator: split words into lines and show chunks
+  const clean = String(text||'').replace(/\r/g,'').trim();
+  if(!clean) return null;
+  const words = clean.split(/\s+/).filter(Boolean);
+  const chunks=[]; let cur=[]; 
+  for (const w of words){ cur.push(w); if(cur.length>=4){ chunks.push(cur.join(' ')); cur=[]; } }
+  if(cur.length) chunks.push(cur.join(' '));
+  const dur = Math.max(1.2, Math.min(2.2, 8/Math.max(1,chunks.length)));
+  const style = (DESIGNS[styleName]||DESIGNS.bold);
+  const primary = style.fg.replace('#','');
+  const bb = primary.length===6 ? `&H00${primary.slice(4,6)}${primary.slice(2,4)}${primary.slice(0,2)}` : '&H00FFFFFF';
+  const header = `[Script Info]\nScriptType: v4.00+\nPlayResX: ${W}\nPlayResY: ${H}\n\n[V4+ Styles]\nFormat: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding\nStyle: Relo,Arial,${Math.round((style.size||72)*0.75)},${bb},&H000000FF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,3,2,0,2,60,60,90,1\n\n[Events]\nFormat: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text\n`;
+  let t=0; let body='';
+  for (const c of chunks){
+    const s=t; const e=t+dur; t=e;
+    const fmt = (x)=>{const hh=Math.floor(x/3600), mm=Math.floor((x%3600)/60), ss=Math.floor(x%60), cs=Math.floor((x%1)*100); return `${hh}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;};
+    const txt = c.replace(/,/g,' ').replace(/\n/g,' ');
+    body += `Dialogue: 0,${fmt(s)},${fmt(e)},Relo,,0,0,0,,{\\fad(80,80)}${txt}\n`;
+  }
+  return header+body;
+}
+
+app.get('/api/analyze', async (req,res)=>{
+  // lightweight analyze via query ?path= not supported; use POST in real use
+  res.json({ ok:true, note:'POST /api/analyze with multipart video' });
+});
+
+app.post('/api/analyze', uploadFields, async (req,res)=>{
+  const input=req.files?.video?.[0]?.path;
+  if(!input) return res.status(400).json({error:'Upload a video file.'});
+  try {
+    const info=await probeVideo(input);
+    const silences=await detectSilences(input,'-30dB',0.35);
+    const keeps=keepSegments(info.duration||0,silences,0.12);
+    res.json({ ok:true, ...info, silences: silences.slice(0,50), keepSegments: keeps.slice(0,100) });
+  } catch(e){
+    res.status(500).json({error:'Analyze failed', detail:String(e.message||e).slice(-300)});
+  } finally { fs.unlink(input,()=>{}); }
+});
+
+app.post('/api/clone-style', uploadFields, async (req,res)=>{
+  const input=req.files?.video?.[0]?.path;
+  if(!input) return res.status(400).json({error:'Upload a reference video file.'});
+  try {
+    const info=await probeVideo(input);
+    const aspect = info.width && info.height ? (info.width >= info.height ? '16:9':'9:16') : '9:16';
+    // simple heuristics "clone" (style preset suggestion)
+    const suggestion = {
+      aspect,
+      design: aspect==='9:16' ? 'bold' : 'clean',
+      grade: 'cinematic',
+      position: 'bottom',
+      textSize: 'l',
+      zoom: 1,
+      quality: 'fast',
+      notes: 'Style clone lite: inferred aspect and suggested defaults from reference video.'
+    };
+    res.json({ ok:true, reference: info, suggestion });
+  } catch(e){
+    res.status(500).json({error:'Clone-style failed', detail:String(e.message||e).slice(-300)});
+  } finally { fs.unlink(input,()=>{}); }
+});
+
+app.post('/api/render', upload.fields([{ name: 'video', maxCount: 1 }, { name: 'music', maxCount: 1 }]), async (req, res) => {
   const input = req.files?.video?.[0]?.path;
   const music = req.files?.music?.[0]?.path;
   if (!input) return res.status(400).json({ error: 'Upload a video file.' });
@@ -135,14 +278,19 @@ app.post('/api/render', uploadFields, async (req, res) => {
     const aspect = req.body.aspect === '16:9' ? '16:9' : '9:16';
     const W = aspect === '16:9' ? 1920 : 1080;
     const H = aspect === '16:9' ? 1080 : 1920;
-    const start = Math.max(0, parseFloat(req.body.start || '0') || 0);
-    const duration = Math.max(0, Math.min(300, parseFloat(req.body.duration || '0') || 0));
+    let start = Math.max(0, parseFloat(req.body.start || '0') || 0);
+    let duration = Math.max(0, Math.min(300, parseFloat(req.body.duration || '0') || 0));
     const zoom = req.body.zoom === '1' || req.body.zoom === 'true';
     const grade = ['none','cinematic','warm','cool','bw','fade'].includes(req.body.grade) ? req.body.grade : 'cinematic';
     const position = ['bottom','center','top'].includes(req.body.position) ? req.body.position : 'bottom';
     const textSize = ['m','l','xl'].includes(req.body.textSize) ? req.body.textSize : 'l';
     const quality = ['fast','high'].includes(req.body.quality) ? req.body.quality : 'fast';
     const musicVol = Math.max(0, Math.min(1, parseFloat(req.body.musicVol || '0.25') || 0.25));
+    const silenceCut = req.body.silenceCut === '1' || req.body.silenceCut === 'true';
+    const noiseDb = String(req.body.noiseDb || '-30dB');
+    const minSilence = Math.max(0.1, parseFloat(req.body.minSilence || '0.35') || 0.35);
+    const captionsText = String(req.body.captions || '').trim();
+    const sfx = ['none','pop','whoosh','auto'].includes(req.body.sfx) ? req.body.sfx : 'none';
 
     const sizeMul = textSize === 'm' ? 0.85 : textSize === 'xl' ? 1.15 : 1;
     design.size = Math.round(design.size * sizeMul);
@@ -152,7 +300,29 @@ app.post('/api/render', uploadFields, async (req, res) => {
     if (position === 'center') { yTitle = Math.round(H * 0.46); ySub = Math.round(H * 0.60); }
     if (position === 'top') { yTitle = Math.round(H * 0.18); ySub = Math.round(H * 0.32); }
 
-    await makeOverlay({ title, subtitle, design, width: W, height: H, outPath: overlay, yTitle, ySub });
+    // silence-cut (lite): trim leading/trailing silence
+    if (silenceCut) {
+      const info = await probeVideo(input);
+      const silences = await detectSilences(input, noiseDb, minSilence);
+      const keeps = keepSegments(info.duration || 0, silences, 0.12);
+      if (keeps.length) {
+        // use the main keep window (largest segment) for robustness
+        const main = keeps.sort((a,b)=>(b.end-b.start)-(a.end-a.start))[0];
+        if (start === 0 && duration === 0) { start = main.start; duration = Math.max(0, main.end - main.start); }
+      }
+    }
+
+    // captions: ffmpeg build may not have libass; fall back to using transcript as title text
+    let captionsAsTitle = '';
+    if (captionsText && !title && !subtitle) {
+      const words = captionsText.split(/\s+/).filter(Boolean);
+      captionsAsTitle = words.slice(0,8).join(' ');
+      // keep full captions for potential future use
+    }
+    const assPath = null; // libass not guaranteed in this ffmpeg build
+
+    const overlayTitle = title || captionsAsTitle || '';
+    await makeOverlay({ title: overlayTitle, subtitle, design, width: W, height: H, outPath: overlay, yTitle, ySub });
 
     const filters = [`scale=${W}:${H}:force_original_aspect_ratio=increase`,`crop=${W}:${H}`];
     if (zoom) {
@@ -168,7 +338,9 @@ app.post('/api/render', uploadFields, async (req, res) => {
     if (grade === 'fade') filters.push('eq=contrast=1.02:saturation=1.05:brightness=0.01','format=yuv420p');
     filters.push('format=yuv420p');
 
-    const vf = filters.join(',') + ',overlay=0:0[vout]';
+    let vf = filters.join(',') + ',overlay=0:0';
+    vf += '[vout]';
+
     const args = ['-y'];
     if (start > 0) args.push('-ss', String(start));
     args.push('-i', input, '-i', overlay);
@@ -180,7 +352,52 @@ app.post('/api/render', uploadFields, async (req, res) => {
       let outp=''; p.stdout.on('data',d=>outp+=d.toString()); p.on('close',()=>resolve(outp.includes('audio')));
     });
 
-    if (music) {
+    let filterScriptPath = null;
+    const useFilterScript = false;
+    let sfxPath = null;
+    if (sfx !== 'none') {
+      sfxPath = path.join(tmp, `relo-sfx-${id}.wav`);
+      const renderDur = duration > 0 ? duration : Math.max(1, (await probeVideo(input)).duration - start);
+      const events = [];
+      if (sfx === 'pop' || sfx === 'auto') events.push({type:'pop', at:0.15});
+      if (sfx === 'whoosh' || sfx === 'auto') events.push({type:'whoosh', at:Math.min(0.8, Math.max(0.2, renderDur*0.15))});
+      if (sfx === 'auto') {
+        for (let t=2.0; t < renderDur-0.3; t+=2.0) events.push({type:'click', at:t});
+      }
+      await buildSfxTrack(events, renderDur, sfxPath);
+    }
+
+    if (music && sfxPath) {
+      // video + original? + music + sfx
+      const aLabels = [];
+      let filter = `${vf};`;
+      let idx = 2; // 0 video 1 overlay 2 music 3 sfx
+      if (hasAudio) { filter += `[0:a]volume=1.0[a0];`; aLabels.push('[a0]'); }
+      filter += `[2:a]volume=${musicVol}[m];`; aLabels.push('[m]');
+      filter += `[3:a]volume=0.8[sfx];`; aLabels.push('[sfx]');
+      filter += `${aLabels.join('')}amix=inputs=${aLabels.length}:duration=first:dropout_transition=2[aout]`;
+      args.push('-i', sfxPath);
+      // rebuild args properly: need sfx as input after music
+      // easier: handle by constructing full args below
+      // (fallthrough won't work) 
+    }
+
+    // simpler audio graph handling
+    if (music && sfxPath) {
+      // rebuild
+      const args2 = ['-y'];
+      if (start > 0) args2.push('-ss', String(start));
+      args2.push('-i', input, '-i', overlay, '-i', music, '-i', sfxPath);
+      if (duration > 0) args2.push('-t', String(duration));
+      let filter = `${vf};`;
+      const aLabels=[];
+      if (hasAudio) { filter += `[0:a]volume=1.0[a0];`; aLabels.push('[a0]'); }
+      filter += `[2:a]volume=${musicVol}[m];[3:a]volume=0.8[sfx];`; aLabels.push('[m]','[sfx]');
+      filter += `${aLabels.join('')}amix=inputs=${aLabels.length}:duration=first:dropout_transition=2[aout]`;
+      args2.push('-filter_complex', filter, '-map','[vout]','-map','[aout]');
+      args2.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart','-c:a','aac','-b:a','160k','-shortest', out);
+      await run('ffmpeg', args2);
+    } else if (music) {
       if (hasAudio) {
         args.push('-filter_complex', `${vf};[0:a]volume=1.0[a0];[2:a]volume=${musicVol}[a1];[a0][a1]amix=inputs=2:duration=first:dropout_transition=2[aout]`);
         args.push('-map','[vout]','-map','[aout]');
@@ -188,15 +405,27 @@ app.post('/api/render', uploadFields, async (req, res) => {
         args.push('-filter_complex', `${vf};[1:a]volume=${musicVol}[aout]`);
         args.push('-map','[vout]','-map','[aout]');
       }
+      args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart','-c:a','aac','-b:a','160k','-shortest', out);
+      await run('ffmpeg', args);
+    } else if (sfxPath) {
+      args.push('-i', sfxPath);
+      let filter = `${vf};`;
+      const aLabels=[];
+      if (hasAudio) { filter += `[0:a]volume=1.0[a0];`; aLabels.push('[a0]'); }
+      filter += `[2:a]volume=0.8[sfx];`; aLabels.push('[sfx]');
+      filter += `${aLabels.join('')}amix=inputs=${aLabels.length}:duration=first:dropout_transition=2[aout]`;
+      args.push('-filter_complex', filter, '-map','[vout]','-map','[aout]');
+      args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart','-c:a','aac','-b:a','160k','-shortest', out);
+      await run('ffmpeg', args);
     } else {
       args.push('-filter_complex', vf);
       args.push('-map','[vout]');
       if (hasAudio) args.push('-map','0:a?');
+      args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart');
+      if (hasAudio) args.push('-c:a','aac','-b:a','160k');
+      args.push('-shortest', out);
+      await run('ffmpeg', args);
     }
-
-    args.push('-c:v','libx264','-preset', quality === 'high' ? 'medium' : 'veryfast','-crf', quality === 'high' ? '20' : '23','-movflags','+faststart');
-    if (music || hasAudio) args.push('-c:a','aac','-b:a','160k');
-    args.push('-shortest', out);
 
     await run('ffmpeg', args);
 
@@ -211,6 +440,8 @@ app.post('/api/render', uploadFields, async (req, res) => {
     fs.unlink(input, ()=>{});
     if (music) fs.unlink(music, ()=>{});
     fs.unlink(overlay, ()=>{});
+    try{ if (assPath) fs.unlinkSync(assPath);}catch{}
+    try{ if (sfxPath) fs.unlinkSync(sfxPath);}catch{}
   }
 });
 

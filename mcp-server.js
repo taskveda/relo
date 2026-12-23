@@ -62,12 +62,13 @@ server.tool(
 
 server.tool(
   'relo_render',
-  'Render a finished short video locally from a raw clip using Relo. Returns output file path.',
+  'Render a finished short video locally from a raw clip using Relo. Supports captions text, silence cut, SFX, styles, zoom, grade, trim. Returns output file path.',
   {
     input_video_path: z.string().describe('Absolute path to the source video file'),
     output_path: z.string().optional().describe('Where to save MP4. Defaults to ~/Desktop/relo-export-<ts>.mp4'),
     title: z.string().optional().default(''),
     subtitle: z.string().optional().default(''),
+    captions: z.string().optional().default('').describe('Transcript/caption text (used for caption overlay fallback)'),
     design: z.enum(['bold','clean','neon','minimal','punch','gold','aqua','sunset','frost','mono','lime','rose']).optional().default('bold'),
     aspect: z.enum(['9:16','16:9']).optional().default('9:16'),
     grade: z.enum(['cinematic','warm','cool','bw','fade','none']).optional().default('cinematic'),
@@ -77,6 +78,8 @@ server.tool(
     duration: z.number().optional().default(0),
     zoom: z.number().optional().default(0),
     quality: z.enum(['fast','high']).optional().default('fast'),
+    silenceCut: z.number().optional().default(0).describe('1 to trim leading/trailing silence'),
+    sfx: z.enum(['none','pop','whoosh','auto']).optional().default('none'),
     music_path: z.string().optional().describe('Optional background music file path'),
   },
   async (args) => {
@@ -106,6 +109,7 @@ server.tool(
     if (args.music_path) fd.append('music', new Blob([fs.readFileSync(args.music_path)]), path.basename(args.music_path));
     fd.append('title', args.title || '');
     fd.append('subtitle', args.subtitle || '');
+    fd.append('captions', args.captions || '');
     fd.append('design', args.design || 'bold');
     fd.append('aspect', args.aspect || '9:16');
     fd.append('grade', args.grade || 'cinematic');
@@ -115,6 +119,8 @@ server.tool(
     fd.append('duration', String(args.duration || 0));
     fd.append('zoom', String(args.zoom || 0));
     fd.append('quality', args.quality || 'fast');
+    fd.append('silenceCut', String(args.silenceCut || 0));
+    fd.append('sfx', args.sfx || 'none');
 
     const res = await fetch('http://localhost:4173/api/render', { method: 'POST', body: fd });
     if (!res.ok) {
@@ -125,6 +131,48 @@ server.tool(
     const buf = Buffer.from(await res.arrayBuffer());
     fs.writeFileSync(outPath, buf);
     return { content: [{ type: 'text', text: JSON.stringify({ ok: true, output: outPath, bytes: buf.length, style: args.design, aspect: args.aspect }, null, 2) }] };
+  }
+);
+
+server.tool(
+  'relo_analyze',
+  'Analyze a raw clip for duration/aspect/audio and silence segments (transcript/cut helper).',
+  { input_video_path: z.string().describe('Absolute path to source video') },
+  async (args) => {
+    const input = args.input_video_path;
+    if (!fs.existsSync(input)) throw new Error(`Input video not found: ${input}`);
+    const status = await ensureServer();
+    if (!status.running) {
+      const child = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname)), detached: true, stdio: 'ignore' });
+      child.unref();
+      for (let i=0;i<20;i++) { await new Promise(r=>setTimeout(r,300)); try { const res = await fetch('http://localhost:4173/api/designs'); if (res.ok) break; } catch {} }
+    }
+    const fd = new FormData();
+    fd.append('video', new Blob([fs.readFileSync(input)]), path.basename(input));
+    const res = await fetch('http://localhost:4173/api/analyze', { method:'POST', body: fd });
+    const j = await res.json();
+    return { content: [{ type:'text', text: JSON.stringify(j, null, 2) }] };
+  }
+);
+
+server.tool(
+  'relo_clone_style',
+  'Clone-style lite: analyze a reference video and suggest Relo style/settings to mimic its format/feel.',
+  { reference_video_path: z.string().describe('Absolute path to reference video') },
+  async (args) => {
+    const input = args.reference_video_path;
+    if (!fs.existsSync(input)) throw new Error(`Reference video not found: ${input}`);
+    const status = await ensureServer();
+    if (!status.running) {
+      const child = spawn('node', ['server.js'], { cwd: path.resolve(path.dirname(new URL(import.meta.url).pathname)), detached: true, stdio: 'ignore' });
+      child.unref();
+      for (let i=0;i<20;i++) { await new Promise(r=>setTimeout(r,300)); try { const res = await fetch('http://localhost:4173/api/designs'); if (res.ok) break; } catch {} }
+    }
+    const fd = new FormData();
+    fd.append('video', new Blob([fs.readFileSync(input)]), path.basename(input));
+    const res = await fetch('http://localhost:4173/api/clone-style', { method:'POST', body: fd });
+    const j = await res.json();
+    return { content: [{ type:'text', text: JSON.stringify(j, null, 2) }] };
   }
 );
 

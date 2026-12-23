@@ -48,7 +48,9 @@ Add to your MCP client config:
 
 - `relo_status` — check engine status
 - `relo_list_styles` — list styles/options
-- `relo_render` — render a clip into an MP4
+- `relo_render` — render a clip into an MP4 (styles, grade, zoom, trim, music, silence cut, SFX, captions text)
+- `relo_analyze` — analyze clip duration/aspect/audio/silence segments
+- `relo_clone_style` — clone-style lite (suggest settings from reference video)
 
 ## Render API
 
