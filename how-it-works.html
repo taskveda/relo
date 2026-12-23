@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How Relo Works — Free</title>
+  <link rel="icon" href="./relo-logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *{box-sizing:border-box} body{margin:0;font-family:Manrope,system-ui,sans-serif;background:#FAFAF8;color:#111}
+    .wrap{width:min(980px,calc(100% - 40px));margin:0 auto}
+    header{padding:18px 0;border-bottom:1px solid #E6E6E1;background:#FAFAF8}
+    .row{display:flex;justify-content:space-between;align-items:center;gap:16px}
+    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;font-weight:800;font-size:22px}
+    .brand img{width:34px;height:34px}
+    .pill{padding:10px 16px;border-radius:999px;background:#111;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
+    main{padding:42px 0 70px}
+    .eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#666}
+    h1{font-size:clamp(36px,6vw,64px);line-height:1;letter-spacing:-.05em;margin:10px 0 16px}
+    .lead{font-size:19px;line-height:1.8;color:#555;max-width:760px}
+    .steps{display:grid;gap:16px;margin-top:32px}
+    .step{background:#fff;border:1px solid #E6E6E1;border-radius:24px;padding:24px}
+    .num{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#777;margin-bottom:8px}
+    .step h2{margin:0 0 8px;font-size:28px;letter-spacing:-.03em}
+    .step p{margin:0;color:#555;line-height:1.75}
+    code{background:#F2F2EF;padding:2px 7px;border-radius:8px;font-size:.95em}
+    .box{margin-top:16px;background:#111;color:#f5f5f5;border-radius:14px;padding:14px 16px;font:13px/1.7 ui-monospace,Menlo,monospace;overflow:auto}
+  </style>
+</head>
+<body>
+<header><div class="wrap row"><a class="brand" href="/"><img src="./relo-logo.png" alt="">Relo</a><a class="pill" href="/studio.html">Open Studio</a></div></header>
+<main class="wrap">
+  <div class="eyebrow">How it works</div>
+  <h1>Free. Local. Unlimited.</h1>
+  <p class="lead">Relo is your own local video studio. No paid system, no credits, no account. You upload a clip, pick a design, and export as many videos as you want.</p>
+
+  <div class="steps">
+    <div class="step">
+      <div class="num">Step 1</div>
+      <h2>Open the Studio</h2>
+      <p>Go to <a href="/studio.html">/studio.html</a>. This is where you create videos. It runs on your computer (localhost).</p>
+    </div>
+    <div class="step">
+      <div class="num">Step 2</div>
+      <h2>Upload your raw clip</h2>
+      <p>Choose any video from your laptop/phone export. Vertical 9:16 works best for Reels/Shorts/TikTok, but 16:9 also works.</p>
+    </div>
+    <div class="step">
+      <div class="num">Step 3</div>
+      <h2>Pick a design</h2>
+      <p>Choose a style (Bold Caption, Clean Creator, Neon Pop, Minimal Pro, and more). Add your main text and subtitle. Pick format.</p>
+    </div>
+    <div class="step">
+      <div class="num">Step 4</div>
+      <h2>Render & download</h2>
+      <p>Click <b>Render video (free)</b>. Relo renders locally using ffmpeg and gives you an MP4 to download. Make unlimited videos.</p>
+      <div class="box">Run locally anytime:
+cd ~/relo-site && node server.js
+# open http://localhost:4173/studio.html</div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
