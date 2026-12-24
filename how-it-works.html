@@ -1,66 +1,94 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>How Relo Works — Free</title>
-  <link rel="icon" href="./relo-logo.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    *{box-sizing:border-box} body{margin:0;font-family:Manrope,system-ui,sans-serif;background:#FAFAF8;color:#111}
-    .wrap{width:min(980px,calc(100% - 40px));margin:0 auto}
-    header{padding:18px 0;border-bottom:1px solid #E6E6E1;background:#FAFAF8}
-    .row{display:flex;justify-content:space-between;align-items:center;gap:16px}
-    .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:inherit;font-weight:800;font-size:22px}
-    .brand img{width:34px;height:34px}
-    .pill{padding:10px 16px;border-radius:999px;background:#111;color:#fff;text-decoration:none;font-weight:700;font-size:14px}
-    main{padding:42px 0 70px}
-    .eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#666}
-    h1{font-size:clamp(36px,6vw,64px);line-height:1;letter-spacing:-.05em;margin:10px 0 16px}
-    .lead{font-size:19px;line-height:1.8;color:#555;max-width:760px}
-    .steps{display:grid;gap:16px;margin-top:32px}
-    .step{background:#fff;border:1px solid #E6E6E1;border-radius:24px;padding:24px}
-    .num{font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#777;margin-bottom:8px}
-    .step h2{margin:0 0 8px;font-size:28px;letter-spacing:-.03em}
-    .step p{margin:0;color:#555;line-height:1.75}
-    code{background:#F2F2EF;padding:2px 7px;border-radius:8px;font-size:.95em}
-    .box{margin-top:16px;background:#111;color:#f5f5f5;border-radius:14px;padding:14px 16px;font:13px/1.7 ui-monospace,Menlo,monospace;overflow:auto}
-  </style>
-</head>
-<body>
-<header><div class="wrap row"><a class="brand" href="/"><img src="./relo-logo.png" alt="">Relo</a><a class="pill" href="/studio.html">Open Studio</a></div></header>
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Relo works</title>
+<link rel="icon" href="./relo-logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F7F7F4;--ink:#111;--muted:#5f5f5a;--line:#E3E3DE}
+*{box-sizing:border-box} body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+.wrap{max-width:980px;margin:0 auto;padding:0 24px}
+header{border-bottom:1px solid var(--line);background:rgba(247,247,244,.9);backdrop-filter:blur(12px);position:sticky;top:0}
+.row{display:flex;align-items:center;justify-content:space-between;height:72px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;color:var(--ink);text-decoration:none;letter-spacing:-.05em}
+.brand img{width:34px;height:34px}
+.pill{background:#111;color:#fff;padding:11px 18px;border-radius:999px;text-decoration:none;font-weight:700;font-size:13px}
+h1{font-size:clamp(40px,6vw,72px);line-height:.95;letter-spacing:-.06em;margin:48px 0 16px;font-weight:900}
+h1 em{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:500}
+.lead{font-size:20px;line-height:1.75;color:var(--muted);max-width:760px;margin:0 0 36px}
+.step{background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px;margin:18px 0}
+.num{font-size:12px;font-weight:800;color:#777;letter-spacing:.1em;text-transform:uppercase}
+.step h2{margin:10px 0 10px;font-size:30px;letter-spacing:-.04em}
+.step p,.step li{font-size:16px;line-height:1.8;color:#555}
+code,pre{background:#111;color:#f2f2f2;border-radius:14px}
+pre{padding:16px;overflow:auto;font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace}
+code{padding:2px 7px;font-size:13px}
+a{color:#111}
+footer{padding:40px 0 60px;color:#777;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+@media (max-width:700px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><div class="wrap row"><a class="brand" href="./"><img src="./relo-logo.png" alt="Relo">Relo</a><a class="pill" href="https://github.com/taskveda/relo" target="_blank" rel="noreferrer">GitHub</a></div></header>
 <main class="wrap">
-  <div class="eyebrow">How it works</div>
-  <h1>Free. Local. Unlimited.</h1>
-  <p class="lead">Relo is your own local video studio. No paid system, no credits, no account. You upload a clip, pick a design, and export as many videos as you want.</p>
+  <h1>How Relo <em>works.</em></h1>
+  <p class="lead">Relo is a free, local MCP-style video engine. It runs on your computer, turns raw clips into finished shorts, and gives your AI real tools to render, transcribe, cut, caption, and export.</p>
 
-  <div class="steps">
+  <div class="step">
+    <div class="num">Step 1</div>
+    <h2>Run Relo locally</h2>
+    <p>Start the engine on your Mac. Your videos stay on your machine.</p>
+    <pre>cd ~/relo-site
+npm install
+node server.js
+# Engine: http://localhost:4173</pre>
+  </div>
+
+  <div class="step">
+    <div class="num">Step 2</div>
+    <h2>Connect the MCP server</h2>
+    <p>Add Relo to your MCP client (OpenCode, Claude Code, Codex, etc.). The MCP server exposes the video tools.</p>
+    <pre>{
+  "mcpServers": {
+    "relo": {
+      "command": "node",
+      "args": ["/absolute/path/to/relo-site/mcp-server.js"]
+    }
+  }
+}</pre>
+    <p>Tools: <code>relo_status</code>, <code>relo_list_styles</code>, <code>relo_render</code>, <code>relo_transcribe</code>, <code>relo_analyze</code>, <code>relo_clone_style</code>.</p>
+  </div>
+
+  <div class="step">
+    <div class="num">Step 3</div>
+    <h2>Give a clip and style</h2>
+    <p>Tell your AI what you want. Relo can transcribe the clip, cut dead gaps (word-level), burn timed captions, add SFX/music, apply a style, and export an MP4.</p>
+    <pre>"Use Relo to make a 9:16 bold short from /path/to/clip.mp4
+with auto captions, transcript cut, cinematic grade, and SFX."</pre>
+  </div>
+
+  <div class="grid">
     <div class="step">
-      <div class="num">Step 1</div>
-      <h2>Open the Studio</h2>
-      <p>Go to <a href="/studio.html">/studio.html</a>. This is where you create videos. It runs on your computer (localhost).</p>
+      <div class="num">What it can do</div>
+      <h2>Real pipeline</h2>
+      <ul>
+        <li>Word-level transcription (local Whisper)</li>
+        <li>Transcript-based cut + silence cut</li>
+        <li>Timed burned captions</li>
+        <li>12 styles, grades, zoom, SFX, music</li>
+        <li>9:16 / 16:9 export</li>
+      </ul>
     </div>
     <div class="step">
-      <div class="num">Step 2</div>
-      <h2>Upload your raw clip</h2>
-      <p>Choose any video from your laptop/phone export. Vertical 9:16 works best for Reels/Shorts/TikTok, but 16:9 also works.</p>
-    </div>
-    <div class="step">
-      <div class="num">Step 3</div>
-      <h2>Pick a design</h2>
-      <p>Choose a style (Bold Caption, Clean Creator, Neon Pop, Minimal Pro, and more). Add your main text and subtitle. Pick format.</p>
-    </div>
-    <div class="step">
-      <div class="num">Step 4</div>
-      <h2>Render & download</h2>
-      <p>Click <b>Render video (free)</b>. Relo renders locally using ffmpeg and gives you an MP4 to download. Make unlimited videos.</p>
-      <div class="box">Run locally anytime:
-cd ~/relo-site && node server.js
-# open http://localhost:4173/studio.html</div>
+      <div class="num">Local & free</div>
+      <h2>No catch</h2>
+      <ul>
+        <li>No account</li>
+        <li>No credits / no paywall</li>
+        <li>Unlimited exports</li>
+        <li>Runs on your computer</li>
+        <li>Open source repo</li>
+      </ul>
     </div>
   </div>
 </main>
-</body>
-</html>
+<footer><div class="wrap">Relo — free local AI video skill. <a href="./">Home</a> · <a href="https://github.com/taskveda/relo" target="_blank" rel="noreferrer">GitHub</a></div></footer>
+</body></html>
