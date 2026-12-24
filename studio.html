@@ -264,6 +264,42 @@
               </div>
             </div>
 
+            <div class="two">
+              <div class="field">
+                <label for="silenceCut">Silence / gap cut</label>
+                <select id="silenceCut">
+                  <option value="0" selected>Off</option>
+                  <option value="1">Trim silence (fast)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sfx">SFX</label>
+                <select id="sfx">
+                  <option value="none" selected>None</option>
+                  <option value="auto">Auto (pop + whoosh + clicks)</option>
+                  <option value="pop">Pop</option>
+                  <option value="whoosh">Whoosh</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="two">
+              <div class="field">
+                <label for="autoCaptions">Auto captions (Whisper)</label>
+                <select id="autoCaptions">
+                  <option value="0" selected>Off</option>
+                  <option value="1">On (word-timed captions)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="transcriptCut">Transcript cut (Whisper)</label>
+                <select id="transcriptCut">
+                  <option value="0" selected>Off</option>
+                  <option value="1">On (cut dead gaps by words)</option>
+                </select>
+              </div>
+            </div>
+
             <div class="field" style="margin-bottom:0">
               <div class="label-row"><label for="music">Background music (optional)</label><span class="hint">MP3/WAV/M4A</span></div>
               <input type="file" id="music" accept="audio/*" style="width:100%;padding:14px;border-radius:14px;border:1px dashed #CFCFCA;background:#FBFAF7;font:inherit">
@@ -414,6 +450,10 @@
         fd.append('duration', durationEl.value || '0');
         fd.append('zoom', zoomEl.value);
         fd.append('quality', qualityEl.value);
+        fd.append('silenceCut', document.getElementById('silenceCut').value);
+        fd.append('sfx', document.getElementById('sfx').value);
+        fd.append('autoCaptions', document.getElementById('autoCaptions').value);
+        fd.append('transcriptCut', document.getElementById('transcriptCut').value);
 
         const res = await fetch('/api/render', { method: 'POST', body: fd });
         if (!res.ok) {
