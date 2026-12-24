@@ -118,8 +118,39 @@
     .foot-left img{width:28px;height:28px}
     .foot-links{display:flex;gap:20px;flex-wrap:wrap;color:#555;font-size:14px}
     .foot-copy{color:#777;font-size:14px}
+    
+    .demo-shell{display:grid;grid-template-columns:.9fr 1.1fr;gap:28px;align-items:start}
+    .demo-left{background:#fff;border:1px solid var(--line);border-radius:30px;padding:22px}
+    .demo-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+    .demo-tab{padding:10px 16px;border-radius:999px;border:1px solid var(--line);background:#fff;font:700 13px Inter,system-ui,sans-serif;color:#444;cursor:pointer}
+    .demo-tab.on{background:#111;color:#fff;border-color:#111}
+    .demo-phone{max-width:420px;margin:0 auto}
+    .demo-phone-top{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px}
+    .demo-chip{padding:8px 12px;border-radius:999px;background:#111;color:#fff;font-size:12px;font-weight:700}
+    .demo-chip.muted{background:#f1f1ee;color:#555}
+    .demo-screen{border-radius:28px;overflow:hidden;background:#111;aspect-ratio:9/16;border:1px solid #ddd;box-shadow:0 20px 60px rgba(0,0,0,.08)}
+    .demo-screen video{width:100%;height:100%;object-fit:cover}
+    .demo-phone-bottom{display:flex;justify-content:space-between;gap:10px;margin-top:12px;font-size:12px;color:#666;font-weight:600}
+    .demo-right{min-width:0}
+    .try-card{background:#fff;border:1px solid var(--line);border-radius:30px;padding:28px;box-shadow:0 10px 40px rgba(0,0,0,.04)}
+    .try-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap}
+    .try-badge{padding:10px 14px;border-radius:999px;background:#f3f3f0;border:1px solid var(--line);font-size:12px;font-weight:700;color:#555}
+    .try-badge.ok{background:#ecf9e8;color:#2f6a1f;border-color:#cfe7c5}
+    .try-badge.bad{background:#fff3f2;color:#a33;border-color:#f1d2d0}
+    .try-form{display:grid;gap:16px}
+    .field{display:grid;gap:8px}
+    .field span{font-size:13px;font-weight:700;color:#333}
+    .field input[type="text"],.field select,.field input[type="file"]{width:100%;padding:14px 14px;border-radius:14px;border:1px solid #d8d8d3;background:#fafaf8;font:14px Inter,system-ui,sans-serif;color:#111}
+    .field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .checks{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:#444}
+    .checks label{display:flex;align-items:center;gap:8px;font-weight:600}
+    .try-actions{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+    .try-status{font-size:13px;color:#666;line-height:1.5}
+    .try-result{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+    .try-result-head{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+    .try-result video{width:100%;max-height:560px;border-radius:20px;background:#111}
     @media (max-width:1000px){
-      .hero-grid,.section-head,.faq,.final-box{grid-template-columns:1fr;display:grid}
+      .hero-grid,.section-head,.faq,.final-box,.demo-shell{grid-template-columns:1fr;display:grid}
       .layers{grid-template-columns:repeat(3,1fr)}
       .style-grid{grid-template-columns:repeat(2,1fr)}
       .steps,.features{grid-template-columns:1fr}
@@ -130,6 +161,7 @@
       .hero{padding-top:48px}
       .layers,.style-grid{grid-template-columns:1fr 1fr}
       .mcard{width:170px;flex-basis:170px}
+      .field-row{grid-template-columns:1fr}
       .final-box{padding:30px}
     }
   </style>
@@ -139,11 +171,11 @@
     <div class="wrap nav-inner">
       <a class="brand" href="./"><img src="./relo-logo.png" alt="Relo logo"><span>Relo</span></a>
       <nav class="nav-links">
+        <a class="hide" href="#see-it-work">See it work</a>
         <a class="hide" href="#examples">Examples</a>
-        <a class="hide" href="#how">How it works</a>
         <a class="hide" href="#styles">Styles</a>
         <a class="hide" href="#faq">FAQ</a>
-        <a class="btn btn-dark btn-sm" href="#how">Get started</a>
+        <a class="btn btn-dark btn-sm" href="#see-it-work">See it work</a>
       </nav>
     </div>
   </header>
@@ -195,6 +227,95 @@
         <span class="proof-pill">Codex</span>
         <span class="proof-pill">Any MCP client</span>
         <span class="proof-pill">Local API</span>
+      </div>
+    </section>
+
+    <section class="section" id="see-it-work" style="padding-top:34px;padding-bottom:30px">
+      <div class="wrap">
+        <div class="section-head">
+          <div class="left">
+            <div class="kicker">See it work</div>
+            <h2>Raw in.<br><span class="serif">Finished</span> out.</h2>
+          </div>
+          <p>Pick a style, drop a clip, and Relo renders a finished short on your computer. Real engine, real export.</p>
+        </div>
+
+        <div class="demo-shell">
+          <div class="demo-left">
+            <div class="demo-tabs" id="demoTabs">
+              <button class="demo-tab on" data-style="bold" data-video="./demos/billboard.mp4">Bold</button>
+              <button class="demo-tab" data-style="clean" data-video="./demos/layercut.mp4">Clean</button>
+              <button class="demo-tab" data-style="neon" data-video="./demos/aurora.mp4">Neon</button>
+              <button class="demo-tab" data-style="rose" data-video="./demos/retro.mp4">Retro</button>
+            </div>
+            <div class="demo-phone">
+              <div class="demo-phone-top"><span class="demo-chip">After</span><span class="demo-chip muted" id="demoStyleLabel">Bold style</span></div>
+              <div class="demo-screen">
+                <video id="demoVideo" src="./demos/billboard.mp4" autoplay muted loop playsinline></video>
+              </div>
+              <div class="demo-phone-bottom">
+                <span>Relo output</span>
+                <span id="demoMeta">9:16 • captions • sfx</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="demo-right">
+            <div class="try-card">
+              <div class="try-top">
+                <div>
+                  <div class="kicker" style="margin-bottom:10px">Try it live</div>
+                  <h3 style="margin:0;font-size:34px;line-height:1;letter-spacing:-.04em">Render a real clip.</h3>
+                  <p style="margin:12px 0 0;color:var(--muted);line-height:1.75">Runs on your local Relo engine. Pick a video, choose a style, export an MP4.</p>
+                </div>
+                <div class="try-badge" id="engineBadge">checking engine…</div>
+              </div>
+
+              <form id="tryForm" class="try-form">
+                <label class="field"><span>Video file</span><input id="tryVideo" type="file" accept="video/*" required></label>
+                <div class="field-row">
+                  <label class="field"><span>Style</span>
+                    <select id="tryStyle">
+                      <option value="bold" selected>Bold</option>
+                      <option value="clean">Clean</option>
+                      <option value="neon">Neon</option>
+                      <option value="minimal">Minimal</option>
+                      <option value="punch">Punch</option>
+                      <option value="gold">Gold</option>
+                      <option value="aqua">Aqua</option>
+                      <option value="sunset">Sunset</option>
+                      <option value="frost">Frost</option>
+                      <option value="mono">Mono</option>
+                      <option value="lime">Lime</option>
+                      <option value="rose">Rose</option>
+                    </select>
+                  </label>
+                  <label class="field"><span>Format</span>
+                    <select id="tryAspect">
+                      <option value="9:16" selected>9:16 vertical</option>
+                      <option value="16:9">16:9 horizontal</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="field"><span>Caption / hook text</span><input id="tryTitle" type="text" placeholder="Your hook text" maxlength="80"></label>
+                <div class="checks">
+                  <label><input type="checkbox" id="tryCaptions" checked> Auto captions</label>
+                  <label><input type="checkbox" id="tryCut" checked> Transcript cut</label>
+                  <label><input type="checkbox" id="trySfx" checked> SFX</label>
+                </div>
+                <div class="try-actions">
+                  <button class="btn btn-dark" type="submit" id="tryBtn">Render with Relo</button>
+                  <span class="try-status" id="tryStatus">Local engine required.</span>
+                </div>
+              </form>
+
+              <div class="try-result" id="tryResult" style="display:none">
+                <div class="try-result-head"><b>Output ready</b><a id="tryDownload" class="btn btn-light btn-sm" href="#" download="relo-output.mp4">Download MP4</a></div>
+                <video id="tryOut" controls playsinline></video>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -403,5 +524,90 @@
       <div class="foot-copy">Free local AI video skill. Runs on your computer.</div>
     </div>
   </footer>
+
+  <script>
+  (() => {
+    const tabs = [...document.querySelectorAll('.demo-tab')];
+    const video = document.getElementById('demoVideo');
+    const label = document.getElementById('demoStyleLabel');
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(t => t.classList.remove('on'));
+      tab.classList.add('on');
+      if (video) { video.src = tab.dataset.video; video.play().catch(()=>{}); }
+      if (label) label.textContent = tab.textContent + ' style';
+      const styleSel = document.getElementById('tryStyle');
+      if (styleSel && tab.dataset.style) styleSel.value = tab.dataset.style;
+    }));
+
+    const badge = document.getElementById('engineBadge');
+    const status = document.getElementById('tryStatus');
+    const form = document.getElementById('tryForm');
+    const btn = document.getElementById('tryBtn');
+    const outWrap = document.getElementById('tryResult');
+    const outVid = document.getElementById('tryOut');
+    const dl = document.getElementById('tryDownload');
+
+    async function checkEngine() {
+      try {
+        const r = await fetch('/api/designs', {cache:'no-store'});
+        if (!r.ok) throw new Error('no');
+        if (badge) { badge.textContent = 'engine online'; badge.className = 'try-badge ok'; }
+        if (status) status.textContent = 'Ready. Render runs locally on this machine.';
+        return true;
+      } catch (e) {
+        if (badge) { badge.textContent = 'engine offline'; badge.className = 'try-badge bad'; }
+        if (status) status.textContent = 'Start Relo locally: cd ~/relo-site && node server.js';
+        return false;
+      }
+    }
+    checkEngine();
+
+    if (form) form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const file = document.getElementById('tryVideo').files[0];
+      if (!file) return;
+      const ok = await checkEngine();
+      if (!ok) { if (status) status.textContent = 'Engine offline. Run: cd ~/relo-site && node server.js'; return; }
+      btn.disabled = true; btn.textContent = 'Rendering...';
+      if (status) status.textContent = 'Rendering on your local Relo engine. This can take a moment...';
+      outWrap.style.display = 'none';
+      try {
+        const fd = new FormData();
+        fd.append('video', file);
+        fd.append('title', document.getElementById('tryTitle').value || '');
+        fd.append('subtitle', '');
+        fd.append('design', document.getElementById('tryStyle').value);
+        fd.append('aspect', document.getElementById('tryAspect').value);
+        fd.append('grade', 'cinematic');
+        fd.append('position', 'bottom');
+        fd.append('textSize', 'l');
+        fd.append('zoom', '1');
+        fd.append('quality', 'fast');
+        fd.append('autoCaptions', document.getElementById('tryCaptions').checked ? '1' : '0');
+        fd.append('transcriptCut', document.getElementById('tryCut').checked ? '1' : '0');
+        fd.append('sfx', document.getElementById('trySfx').checked ? 'auto' : 'none');
+        fd.append('silenceCut', document.getElementById('tryCut').checked ? '0' : '1');
+        const r = await fetch('/api/render', { method:'POST', body: fd });
+        if (!r.ok) {
+          let msg = 'Render failed.';
+          try { const j = await r.json(); msg = j.detail || j.error || msg; } catch {}
+          throw new Error(msg);
+        }
+        const blob = await r.blob();
+        const url = URL.createObjectURL(blob);
+        outVid.src = url;
+        dl.href = url;
+        dl.download = 'relo-' + (document.getElementById('tryStyle').value || 'export') + '.mp4';
+        outWrap.style.display = 'block';
+        outVid.play().catch(()=>{});
+        if (status) status.textContent = 'Done. Preview below — download the MP4.';
+      } catch (err) {
+        if (status) status.textContent = 'Error: ' + (err.message || err);
+      } finally {
+        btn.disabled = false; btn.textContent = 'Render with Relo';
+      }
+    });
+  })();
+  </script>
 </body>
 </html>
